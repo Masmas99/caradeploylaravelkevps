@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cara Deploy Laravel dari GitHub ke VPS Ubuntu</title>
-    <meta name="description" content="Panduan lengkap dan interaktif Deploy Laravel dari GitHub ke VPS Ubuntu (Nginx, PHP 8.3, MySQL, SSL).">
+    <meta name="description" content="Panduan lengkap dan interaktif Deploy Laravel dari GitHub ke VPS Ubuntu (Nginx, PHP 8.3, MySQL, SSL) serta Multi-Project.">
 
     <!-- Google Fonts: Inter & JetBrains Mono -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -86,7 +86,7 @@
                     </svg>
                     <div>
                         <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">Cara Deploy Laravel ke VPS Ubuntu</h1>
-                        <p class="text-xs text-slate-500 hidden sm:block">Nginx + PHP-FPM + MySQL + Let's Encrypt SSL</p>
+                        <p class="text-xs text-slate-500 hidden sm:block">Nginx + PHP-FPM + MySQL + SSL (Single & Multi-Project)</p>
                     </div>
                 </div>
 
@@ -109,10 +109,40 @@
         
         <!-- PARAMETER GENERATOR BOX -->
         <div id="generator-box" class="mb-10 p-6 bg-slate-50 border border-slate-200 rounded-xl shadow-sm">
+            
+            <!-- MODE DEPLOYMENT SELECTOR (NEW FEATURE) -->
+            <div class="mb-5 pb-5 border-b border-slate-200">
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-900 mb-2.5">Pilih Skenario Deployment:</label>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <!-- Mode 1: Initial Setup -->
+                    <button type="button" id="btnModeInitial" onclick="setDeployMode('initial')" 
+                            class="text-left p-3.5 rounded-lg border-2 border-red-600 bg-white shadow-sm transition flex items-start gap-3">
+                        <div class="w-4 h-4 rounded-full border-4 border-red-600 mt-0.5 shrink-0" id="radioInitial"></div>
+                        <div>
+                            <div class="text-xs font-bold text-slate-900">1. Setup VPS Baru (Proyek Pertama)</div>
+                            <p class="text-[11px] text-slate-500 mt-0.5 leading-relaxed">VPS masih kosong. Menjalankan instalasi lengkap Nginx, MySQL, PHP, Composer, Node.js, dan setup proyek pertama.</p>
+                        </div>
+                    </button>
+
+                    <!-- Mode 2: Multi-Project / Add New App -->
+                    <button type="button" id="btnModeAdd" onclick="setDeployMode('add')" 
+                            class="text-left p-3.5 rounded-lg border border-slate-300 bg-slate-100/70 hover:bg-white transition flex items-start gap-3">
+                        <div class="w-4 h-4 rounded-full border-2 border-slate-400 mt-0.5 shrink-0" id="radioAdd"></div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-bold text-slate-900">2. Tambah Proyek Baru (Multi-App)</span>
+                                <span class="px-1.5 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-800 rounded">Aman untuk App Lama</span>
+                            </div>
+                            <p class="text-[11px] text-slate-500 mt-0.5 leading-relaxed">VPS sudah berjalan. Otomatis melewati instalasi paket dasar dan mengamankan Nginx agar tidak menimpa proyek lain.</p>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-3 mb-4">
                 <div>
-                    <h2 class="text-sm font-bold uppercase tracking-wider text-slate-900">1. Generator Parameter Proyek (Otomatis)</h2>
-                    <p class="text-xs text-slate-600">Ubah nilai di bawah ini, maka seluruh perintah bash, konfigurasi MySQL, .env, Nginx, dan skrip deploy di bawah otomatis berubah.</p>
+                    <h2 class="text-sm font-bold uppercase tracking-wider text-slate-900">Generator Parameter Proyek (Otomatis)</h2>
+                    <p class="text-xs text-slate-600">Ubah nilai di bawah ini, maka seluruh perintah bash, konfigurasi MySQL, .env, Nginx, dan SSL di bawah otomatis berubah.</p>
                 </div>
                 <div class="flex gap-2">
                     <button onclick="resetDefaultConfig()" class="text-xs text-slate-500 hover:text-slate-800 underline">
@@ -141,7 +171,7 @@
 
                 <!-- Domain -->
                 <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Domain / IP Publik VPS:</label>
+                    <label class="block font-semibold text-slate-700 mb-1">Domain / Subdomain Proyek:</label>
                     <input type="text" id="inputDomain" value="masmas.domainanda.com" 
                            class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono text-slate-800 focus:outline-none focus:border-red-600">
                 </div>
@@ -227,25 +257,41 @@
                 <!-- Navigation Links -->
                 <nav class="space-y-1 text-xs">
                     <div class="px-2 py-1 font-bold text-slate-400 uppercase tracking-wider text-[10px]">Langkah Utama</div>
-                    <a href="#langkah-1" class="block px-2.5 py-1.5 rounded hover:bg-slate-100 text-slate-700 font-medium">1. Persiapan & Dependensi</a>
-                    <a href="#langkah-2" class="block px-2.5 py-1.5 rounded hover:bg-slate-100 text-slate-700 font-medium">2. Clone Repo & Build Aset</a>
-                    <a href="#langkah-3" class="block px-2.5 py-1.5 rounded hover:bg-slate-100 text-slate-700 font-medium">3. Konfigurasi Database MySQL</a>
-                    <a href="#langkah-4" class="block px-2.5 py-1.5 rounded hover:bg-slate-100 text-slate-700 font-medium">4. Setup .env & Migrasi</a>
-                    <a href="#langkah-5" class="block px-2.5 py-1.5 rounded hover:bg-slate-100 text-slate-700 font-medium">5. Permission & Optimasi Cache</a>
-                    <a href="#langkah-6" class="block px-2.5 py-1.5 rounded hover:bg-slate-100 text-slate-700 font-medium">6. Nginx Server Block</a>
-                    <a href="#langkah-7" class="block px-2.5 py-1.5 rounded hover:bg-slate-100 text-slate-700 font-medium">7. Pasang SSL HTTPS</a>
+                    <a href="#langkah-1" id="nav-langkah-1" class="block px-2.5 py-1.5 rounded hover:bg-slate-100 text-slate-700 font-medium">1. Persiapan & Dependensi</a>
+                    <a href="#langkah-2" class="block px-2.5 py-1.5 rounded hover:bg-slate-100 text-slate-700 font-medium"><span class="step-num-nav" data-base="2">2</span>. Clone Repo & Build Aset</a>
+                    <a href="#langkah-3" class="block px-2.5 py-1.5 rounded hover:bg-slate-100 text-slate-700 font-medium"><span class="step-num-nav" data-base="3">3</span>. Konfigurasi Database MySQL</a>
+                    <a href="#langkah-4" class="block px-2.5 py-1.5 rounded hover:bg-slate-100 text-slate-700 font-medium"><span class="step-num-nav" data-base="4">4</span>. Setup .env & Migrasi</a>
+                    <a href="#langkah-5" class="block px-2.5 py-1.5 rounded hover:bg-slate-100 text-slate-700 font-medium"><span class="step-num-nav" data-base="5">5</span>. Permission & Optimasi Cache</a>
+                    <a href="#langkah-6" class="block px-2.5 py-1.5 rounded hover:bg-slate-100 text-slate-700 font-medium"><span class="step-num-nav" data-base="6">6</span>. Nginx Server Block</a>
+                    <a href="#langkah-7" class="block px-2.5 py-1.5 rounded hover:bg-slate-100 text-slate-700 font-medium"><span class="step-num-nav" data-base="7">7</span>. Pasang SSL HTTPS</a>
                 </nav>
             </aside>
 
             <!-- MAIN CONTENT -->
             <main class="flex-1 w-full min-w-0 space-y-10">
 
-                <!-- INTRO NOTICE -->
-                <div class="p-4 bg-slate-50 border-l-4 border-red-600 rounded-r-lg">
-                    <h2 class="text-sm font-bold text-slate-900">Petunjuk Penggunaan:</h2>
+                <!-- INTRO NOTICE (INITIAL MODE) -->
+                <div id="noticeInitial" class="p-4 bg-slate-50 border-l-4 border-red-600 rounded-r-lg">
+                    <h2 class="text-sm font-bold text-slate-900">Petunjuk Setup Awal VPS:</h2>
                     <p class="text-xs text-slate-600 mt-1 leading-relaxed">
-                        Login ke server VPS Ubuntu Anda via SSH (<code class="bg-white border border-slate-300 px-1.5 py-0.5 rounded font-mono text-slate-800">ssh root@IP_VPS_ANDA</code>). Jalankan perintah-perintah berikut sesuai urutan. Klik tombol <strong>Salin</strong> di setiap kotak perintah untuk menyalin kode langsung ke clipboard Anda.
+                        Login ke server VPS Ubuntu Anda via SSH (<code class="bg-white border border-slate-300 px-1.5 py-0.5 rounded font-mono text-slate-800">ssh root@IP_VPS_ANDA</code>). Jalankan perintah-perintah berikut sesuai urutan dari langkah 1 hingga 7. Klik tombol <strong>Salin</strong> di setiap kotak perintah untuk menyalin kode langsung ke clipboard.
                     </p>
+                </div>
+
+                <!-- MULTI-APP SAFETY NOTICE (ADD PROJECT MODE) -->
+                <div id="noticeMultiApp" class="hidden p-5 bg-emerald-50/70 border border-emerald-200 border-l-4 border-l-emerald-600 rounded-r-xl space-y-2">
+                    <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 bg-emerald-600 text-white text-[10px] font-bold uppercase rounded">Mode Multi-Project Aktif</span>
+                        <h2 class="text-sm font-bold text-emerald-950">Aturan Aman Menambah Proyek Baru di VPS yang Sudah Berjalan</h2>
+                    </div>
+                    <p class="text-xs text-emerald-900 leading-relaxed">
+                        Karena Nginx, MySQL, dan PHP sudah terpasang, <strong>Langkah 1 otomatis dilewati</strong>. Pastikan 3 hal ini berbeda dari proyek yang sudah berjalan agar tidak terjadi bentrok:
+                    </p>
+                    <ul class="list-disc list-inside text-xs text-emerald-800 space-y-1 font-medium">
+                        <li><strong>Folder Proyek Unik:</strong> Gunakan nama folder baru di <code class="bg-white px-1 py-0.5 rounded border border-emerald-200">/var/www/nama_baru</code> (jangan menimpa folder proyek lama).</li>
+                        <li><strong>Database & User Terpisah:</strong> Buat database baru (misal <code class="bg-white px-1 py-0.5 rounded border border-emerald-200">db_proyek2</code>) agar tabel tidak tercampur.</li>
+                        <li><strong>Domain / Subdomain Berbeda:</strong> Nginx membedakan setiap proyek berdasarkan <code class="bg-white px-1 py-0.5 rounded border border-emerald-200">server_name</code>. Pastikan DNS domain/subdomain baru sudah diarahkan ke IP VPS ini.</li>
+                    </ul>
                 </div>
 
                 <!-- ========================================== -->
@@ -335,7 +381,7 @@ sudo apt install -y nodejs</code></pre>
                 <section id="langkah-2" class="step-section border border-slate-200 rounded-xl p-6 bg-white shadow-sm scroll-mt-20">
                     <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
                         <div class="flex items-center gap-2.5">
-                            <span class="w-7 h-7 rounded bg-slate-900 text-white font-bold text-xs flex items-center justify-center">2</span>
+                            <span class="step-badge w-7 h-7 rounded bg-slate-900 text-white font-bold text-xs flex items-center justify-center" data-base="2">2</span>
                             <h2 class="text-base font-bold text-slate-900">Kloning Repository & Build Aset</h2>
                         </div>
                         <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer no-print">
@@ -347,7 +393,7 @@ sudo apt install -y nodejs</code></pre>
                     <div class="space-y-5 text-xs">
                         <!-- Substep A -->
                         <div>
-                            <div class="font-semibold text-slate-800 mb-1">A. Clone Repository ke Direktori Web Server:</div>
+                            <div class="font-semibold text-slate-800 mb-1">A. Clone Repository ke Direktori Web Server (Folder Terpisah):</div>
                             <div class="code-box p-3 relative">
                                 <div class="flex justify-between items-center text-slate-400 text-[11px] mb-2 pb-1 border-b border-slate-800">
                                     <span>terminal</span>
@@ -357,6 +403,9 @@ sudo apt install -y nodejs</code></pre>
 sudo git clone https://github.com/Masmas99/Masmas99
 cd /var/www/Masmas99</code></pre>
                             </div>
+                            <p id="tipMultiFolder" class="hidden text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-2.5 py-1.5 text-[11px] mt-2">
+                                <strong>Info Multi-App:</strong> Anda bisa mengecek daftar folder proyek yang sudah ada terlebih dahulu dengan perintah <code class="font-mono bg-white px-1 rounded">ls -la /var/www</code> agar tidak ada nama folder yang kembar.
+                            </p>
                         </div>
 
                         <!-- Substep B -->
@@ -381,7 +430,7 @@ npm run build</code></pre>
                 <section id="langkah-3" class="step-section border border-slate-200 rounded-xl p-6 bg-white shadow-sm scroll-mt-20">
                     <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
                         <div class="flex items-center gap-2.5">
-                            <span class="w-7 h-7 rounded bg-slate-900 text-white font-bold text-xs flex items-center justify-center">3</span>
+                            <span class="step-badge w-7 h-7 rounded bg-slate-900 text-white font-bold text-xs flex items-center justify-center" data-base="3">3</span>
                             <h2 class="text-base font-bold text-slate-900">Konfigurasi Database (MySQL)</h2>
                         </div>
                         <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer no-print">
@@ -392,7 +441,7 @@ npm run build</code></pre>
 
                     <div class="space-y-5 text-xs">
                         <p class="text-slate-600">
-                            <strong>Catatan Penting:</strong> Jangan gunakan user root MySQL untuk koneksi Laravel. Buat user tersendiri dengan izin akses ke host <code class="bg-slate-100 px-1 py-0.5 rounded font-mono">localhost</code> dan <code class="bg-slate-100 px-1 py-0.5 rounded font-mono">127.0.0.1</code>.
+                            <strong>Isolasi Database:</strong> Buat database dan user MySQL baru khusus untuk proyek ini agar terpisah dari proyek lainnya dan mencegah konflik tabel saat migrasi.
                         </p>
 
                         <!-- Substep A -->
@@ -433,7 +482,7 @@ EXIT;</code></pre>
                 <section id="langkah-4" class="step-section border border-slate-200 rounded-xl p-6 bg-white shadow-sm scroll-mt-20">
                     <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
                         <div class="flex items-center gap-2.5">
-                            <span class="w-7 h-7 rounded bg-slate-900 text-white font-bold text-xs flex items-center justify-center">4</span>
+                            <span class="step-badge w-7 h-7 rounded bg-slate-900 text-white font-bold text-xs flex items-center justify-center" data-base="4">4</span>
                             <h2 class="text-base font-bold text-slate-900">Setup Environment (.env) & Migrasi Database</h2>
                         </div>
                         <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer no-print">
@@ -445,7 +494,7 @@ EXIT;</code></pre>
                     <div class="space-y-5 text-xs">
                         <!-- Substep A -->
                         <div>
-                            <div class="font-semibold text-slate-800 mb-1">A. Buat File .env dan Application Key:</div>
+                            <div class="font-semibold text-slate-800 mb-1">A. Buat File .env dan Application Key Baru:</div>
                             <div class="code-box p-3 relative">
                                 <div class="flex justify-between items-center text-slate-400 text-[11px] mb-2 pb-1 border-b border-slate-800">
                                     <span>terminal</span>
@@ -474,10 +523,10 @@ php artisan key:generate</code></pre>
                                     <button onclick="copySnippet('cmd-4b', this)" class="text-slate-300 hover:text-white font-semibold">Salin Konfigurasi</button>
                                 </div>
                                 <pre><code id="cmd-4b">APP_NAME=Laravel
-APP_ENV=local
+APP_ENV=production
 APP_KEY="base64:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-APP_DEBUG=true
-APP_URL=http://localhost:8000
+APP_DEBUG=false
+APP_URL=http://masmas.domainanda.com
 
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
@@ -511,7 +560,7 @@ php artisan storage:link</code></pre>
                 <section id="langkah-5" class="step-section border border-slate-200 rounded-xl p-6 bg-white shadow-sm scroll-mt-20">
                     <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
                         <div class="flex items-center gap-2.5">
-                            <span class="w-7 h-7 rounded bg-slate-900 text-white font-bold text-xs flex items-center justify-center">5</span>
+                            <span class="step-badge w-7 h-7 rounded bg-slate-900 text-white font-bold text-xs flex items-center justify-center" data-base="5">5</span>
                             <h2 class="text-base font-bold text-slate-900">Pengaturan Permission Direktori & Optimasi Cache</h2>
                         </div>
                         <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer no-print">
@@ -523,14 +572,14 @@ php artisan storage:link</code></pre>
                     <div class="space-y-5 text-xs">
                         <!-- Substep A -->
                         <div>
-                            <div class="font-semibold text-slate-800 mb-1">A. Atur Kepemilikan dan Izin Tulis untuk Nginx (www-data):</div>
+                            <div class="font-semibold text-slate-800 mb-1">A. Atur Kepemilikan dan Izin Tulis Hanya untuk Folder Proyek Ini:</div>
                             <div class="code-box p-3 relative">
                                 <div class="flex justify-between items-center text-slate-400 text-[11px] mb-2 pb-1 border-b border-slate-800">
                                     <span>terminal</span>
                                     <button onclick="copySnippet('cmd-5a', this)" class="text-slate-300 hover:text-white font-semibold">Salin</button>
                                 </div>
-                                <pre><code id="cmd-5a">sudo chown -R www-data:www-data /var/www/absensi
-sudo chmod -R 775 /var/www/absensi/storage /var/www/absensi/bootstrap/cache</code></pre>
+                                <pre><code id="cmd-5a">sudo chown -R www-data:www-data /var/www/Masmas99
+sudo chmod -R 775 /var/www/Masmas99/storage /var/www/Masmas99/bootstrap/cache</code></pre>
                             </div>
                         </div>
 
@@ -556,7 +605,7 @@ php artisan view:cache</code></pre>
                 <section id="langkah-6" class="step-section border border-slate-200 rounded-xl p-6 bg-white shadow-sm scroll-mt-20">
                     <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
                         <div class="flex items-center gap-2.5">
-                            <span class="w-7 h-7 rounded bg-slate-900 text-white font-bold text-xs flex items-center justify-center">6</span>
+                            <span class="step-badge w-7 h-7 rounded bg-slate-900 text-white font-bold text-xs flex items-center justify-center" data-base="6">6</span>
                             <h2 class="text-base font-bold text-slate-900">Konfigurasi Nginx Server Block (Virtual Host)</h2>
                         </div>
                         <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer no-print">
@@ -566,15 +615,20 @@ php artisan view:cache</code></pre>
                     </div>
 
                     <div class="space-y-5 text-xs">
+                        <!-- Multi-App Warning -->
+                        <div id="nginxMultiWarning" class="hidden p-3 bg-amber-50 border border-amber-200 rounded text-amber-900 leading-relaxed">
+                            <strong>Perhatian Multi-App:</strong> Konfigurasi di bawah ini <strong>tidak menggunakan</strong> parameter <code class="font-mono bg-white px-1 rounded">default_server</code> agar tidak bentrok dengan proyek lama. Nginx akan otomatis merutekan pengunjung ke proyek ini berdasarkan kecocokan <code class="font-mono bg-white px-1 rounded">server_name</code>.
+                        </div>
+
                         <!-- Substep A -->
                         <div>
-                            <div class="font-semibold text-slate-800 mb-1">A. Buat File Virtual Host:</div>
+                            <div class="font-semibold text-slate-800 mb-1">A. Buat File Virtual Host Baru:</div>
                             <div class="code-box p-3 relative">
                                 <div class="flex justify-between items-center text-slate-400 text-[11px] mb-2 pb-1 border-b border-slate-800">
                                     <span>terminal</span>
                                     <button onclick="copySnippet('cmd-6a', this)" class="text-slate-300 hover:text-white font-semibold">Salin</button>
                                 </div>
-                                <pre><code id="cmd-6a">sudo nano /etc/nginx/sites-available/absensi</code></pre>
+                                <pre><code id="cmd-6a">sudo nano /etc/nginx/sites-available/Masmas99</code></pre>
                             </div>
                         </div>
 
@@ -583,14 +637,14 @@ php artisan view:cache</code></pre>
                             <div class="font-semibold text-slate-800 mb-1">B. Isi dengan Konfigurasi Nginx Berikut:</div>
                             <div class="code-box p-3 relative">
                                 <div class="flex justify-between items-center text-slate-400 text-[11px] mb-2 pb-1 border-b border-slate-800">
-                                    <span>/etc/nginx/sites-available/absensi</span>
+                                    <span id="nginxFileTitle">/etc/nginx/sites-available/Masmas99</span>
                                     <button onclick="copySnippet('cmd-6b', this)" class="text-slate-300 hover:text-white font-semibold">Salin</button>
                                 </div>
                                 <pre><code id="cmd-6b">server {
     listen 80 default_server;
     listen [::]:80 default_server;
-    server_name absensi.domainanda.com;
-    root /var/www/absensi/public;
+    server_name masmas.domainanda.com;
+    root /var/www/Masmas99/public;
 
     add_header X-Frame-Options "SAMEORIGIN";
     add_header X-Content-Type-Options "nosniff";
@@ -623,18 +677,21 @@ php artisan view:cache</code></pre>
 
                         <!-- Substep C -->
                         <div>
-                            <div class="font-semibold text-slate-800 mb-1">C. Aktifkan Site & Reload Web Server:</div>
+                            <div class="font-semibold text-slate-800 mb-1">C. Aktifkan Site & Reload Web Server (Zero-Downtime):</div>
                             <div class="code-box p-3 relative">
                                 <div class="flex justify-between items-center text-slate-400 text-[11px] mb-2 pb-1 border-b border-slate-800">
                                     <span>terminal</span>
                                     <button onclick="copySnippet('cmd-6c', this)" class="text-slate-300 hover:text-white font-semibold">Salin</button>
                                 </div>
                                 <pre><code id="cmd-6c">sudo rm -f /etc/nginx/sites-enabled/default
-sudo ln -sf /etc/nginx/sites-available/absensi /etc/nginx/sites-enabled/
+sudo ln -sf /etc/nginx/sites-available/Masmas99 /etc/nginx/sites-enabled/
 sudo nginx -t
 sudo systemctl restart php8.3-fpm
 sudo systemctl reload nginx</code></pre>
                             </div>
+                            <p id="nginxReloadNote" class="hidden text-slate-500 text-[11px] mt-1.5">
+                                Menggunakan <code class="font-mono bg-slate-100 px-1 rounded">reload</code> (bukan <code class="font-mono bg-slate-100 px-1 rounded">restart</code>) memastikan koneksi pengunjung yang sedang mengakses proyek lain di server ini tidak terputus.
+                            </p>
                         </div>
                     </div>
                 </section>
@@ -645,7 +702,7 @@ sudo systemctl reload nginx</code></pre>
                 <section id="langkah-7" class="step-section border border-slate-200 rounded-xl p-6 bg-white shadow-sm scroll-mt-20">
                     <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
                         <div class="flex items-center gap-2.5">
-                            <span class="w-7 h-7 rounded bg-slate-900 text-white font-bold text-xs flex items-center justify-center">7</span>
+                            <span class="step-badge w-7 h-7 rounded bg-slate-900 text-white font-bold text-xs flex items-center justify-center" data-base="7">7</span>
                             <h2 class="text-base font-bold text-slate-900">Pasang SSL HTTPS (Certbot Let's Encrypt)</h2>
                         </div>
                         <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer no-print">
@@ -656,11 +713,11 @@ sudo systemctl reload nginx</code></pre>
 
                     <div class="space-y-5 text-xs">
                         <div class="p-3 bg-red-50 border border-red-200 rounded text-red-800 leading-relaxed">
-                            <strong>Wajib untuk Akses Kamera / GPS:</strong> Browser memblokir API perangkat keras (Kamera/Webcam & Geolocation) jika diakses lewat HTTP biasa (IP publik). Pasang SSL dengan Certbot:
+                            <strong>Wajib untuk Akses Kamera / GPS & Keamanan:</strong> Browser memblokir API perangkat keras (Kamera/Webcam & Geolocation) jika diakses lewat HTTP biasa. Pastikan DNS A Record domain/subdomain baru sudah mengarah ke IP VPS sebelum menjalankan perintah di bawah:
                         </div>
 
-                        <!-- Substep A -->
-                        <div>
+                        <!-- Substep A (Hidden on Add Mode if Certbot already installed, or kept concise) -->
+                        <div id="certbotInstallBlock">
                             <div class="font-semibold text-slate-800 mb-1">A. Install Certbot Nginx:</div>
                             <div class="code-box p-3 relative">
                                 <div class="flex justify-between items-center text-slate-400 text-[11px] mb-2 pb-1 border-b border-slate-800">
@@ -673,26 +730,26 @@ sudo systemctl reload nginx</code></pre>
 
                         <!-- Substep B -->
                         <div>
-                            <div class="font-semibold text-slate-800 mb-1">B. Daftarkan Sertifikat Domain:</div>
+                            <div class="font-semibold text-slate-800 mb-1"><span id="labelCertbotStepB">B.</span> Daftarkan Sertifikat SSL Khusus Domain Baru:</div>
                             <div class="code-box p-3 relative">
                                 <div class="flex justify-between items-center text-slate-400 text-[11px] mb-2 pb-1 border-b border-slate-800">
                                     <span>terminal</span>
                                     <button onclick="copySnippet('cmd-7b', this)" class="text-slate-300 hover:text-white font-semibold">Salin</button>
                                 </div>
-                                <pre><code id="cmd-7b">sudo certbot --nginx -d absensi.domainanda.com</code></pre>
+                                <pre><code id="cmd-7b">sudo certbot --nginx -d masmas.domainanda.com</code></pre>
                             </div>
                         </div>
 
                         <!-- Substep C -->
                         <div>
-                            <div class="font-semibold text-slate-800 mb-1">C. Sesuaikan APP_URL di .env:</div>
+                            <div class="font-semibold text-slate-800 mb-1"><span id="labelCertbotStepC">C.</span> Sesuaikan APP_URL di .env:</div>
                             <div class="code-box p-3 relative">
                                 <div class="flex justify-between items-center text-slate-400 text-[11px] mb-2 pb-1 border-b border-slate-800">
                                     <span>terminal</span>
                                     <button onclick="copySnippet('cmd-7c', this)" class="text-slate-300 hover:text-white font-semibold">Salin</button>
                                 </div>
                                 <pre><code id="cmd-7c"># Buka nano .env dan ubah menjadi HTTPS:
-# APP_URL=https://absensi.domainanda.com
+# APP_URL=https://masmas.domainanda.com
 
 # Kemudian refresh cache konfigurasi:
 php artisan config:cache</code></pre>
@@ -713,6 +770,7 @@ php artisan config:cache</code></pre>
     <!-- JAVASCRIPT LOGIC -->
     <script>
         const config = {
+            mode: 'initial', // 'initial' | 'add'
             repoUrl: 'https://github.com/Masmas99/Masmas99',
             folderName: 'Masmas99',
             domain: 'masmas.domainanda.com',
@@ -733,8 +791,90 @@ php artisan config:cache</code></pre>
             }
         }
 
+        function setDeployMode(mode) {
+            config.mode = mode;
+            localStorage.setItem('vps_deploy_config_v6', JSON.stringify(config));
+
+            const btnInitial = document.getElementById('btnModeInitial');
+            const btnAdd = document.getElementById('btnModeAdd');
+            const radioInitial = document.getElementById('radioInitial');
+            const radioAdd = document.getElementById('radioAdd');
+
+            const step1Section = document.getElementById('langkah-1');
+            const navStep1 = document.getElementById('nav-langkah-1');
+            const noticeInitial = document.getElementById('noticeInitial');
+            const noticeMultiApp = document.getElementById('noticeMultiApp');
+            const tipMultiFolder = document.getElementById('tipMultiFolder');
+            const nginxMultiWarning = document.getElementById('nginxMultiWarning');
+            const nginxReloadNote = document.getElementById('nginxReloadNote');
+            const certbotInstallBlock = document.getElementById('certbotInstallBlock');
+
+            if (mode === 'add') {
+                // Button Styling
+                btnAdd.className = "text-left p-3.5 rounded-lg border-2 border-emerald-600 bg-white shadow-sm transition flex items-start gap-3";
+                radioAdd.className = "w-4 h-4 rounded-full border-4 border-emerald-600 mt-0.5 shrink-0";
+
+                btnInitial.className = "text-left p-3.5 rounded-lg border border-slate-300 bg-slate-100/70 hover:bg-white transition flex items-start gap-3";
+                radioInitial.className = "w-4 h-4 rounded-full border-2 border-slate-400 mt-0.5 shrink-0";
+
+                // Hide Step 1 & Adjust UI
+                step1Section.classList.add('hidden');
+                navStep1.classList.add('hidden');
+                noticeInitial.classList.add('hidden');
+                noticeMultiApp.classList.remove('hidden');
+                tipMultiFolder.classList.remove('hidden');
+                nginxMultiWarning.classList.remove('hidden');
+                nginxReloadNote.classList.remove('hidden');
+                certbotInstallBlock.classList.add('hidden');
+
+                document.getElementById('labelCertbotStepB').textContent = 'A.';
+                document.getElementById('labelCertbotStepC').textContent = 'B.';
+
+                // Renumber Badges 2..7 -> 1..6
+                document.querySelectorAll('.step-badge').forEach(el => {
+                    const base = parseInt(el.getAttribute('data-base'), 10);
+                    el.textContent = base - 1;
+                });
+                document.querySelectorAll('.step-num-nav').forEach(el => {
+                    const base = parseInt(el.getAttribute('data-base'), 10);
+                    el.textContent = base - 1;
+                });
+            } else {
+                // Button Styling
+                btnInitial.className = "text-left p-3.5 rounded-lg border-2 border-red-600 bg-white shadow-sm transition flex items-start gap-3";
+                radioInitial.className = "w-4 h-4 rounded-full border-4 border-red-600 mt-0.5 shrink-0";
+
+                btnAdd.className = "text-left p-3.5 rounded-lg border border-slate-300 bg-slate-100/70 hover:bg-white transition flex items-start gap-3";
+                radioAdd.className = "w-4 h-4 rounded-full border-2 border-slate-400 mt-0.5 shrink-0";
+
+                // Show Step 1 & Reset UI
+                step1Section.classList.remove('hidden');
+                navStep1.classList.remove('hidden');
+                noticeInitial.classList.remove('hidden');
+                noticeMultiApp.classList.add('hidden');
+                tipMultiFolder.classList.add('hidden');
+                nginxMultiWarning.classList.add('hidden');
+                nginxReloadNote.classList.add('hidden');
+                certbotInstallBlock.classList.remove('hidden');
+
+                document.getElementById('labelCertbotStepB').textContent = 'B.';
+                document.getElementById('labelCertbotStepC').textContent = 'C.';
+
+                // Restore Badges 2..7
+                document.querySelectorAll('.step-badge').forEach(el => {
+                    el.textContent = el.getAttribute('data-base');
+                });
+                document.querySelectorAll('.step-num-nav').forEach(el => {
+                    el.textContent = el.getAttribute('data-base');
+                });
+            }
+
+            updateAllSnippets();
+            updateChecklistUI();
+        }
+
         function loadStoredConfig() {
-            const saved = localStorage.getItem('vps_deploy_config_v5');
+            const saved = localStorage.getItem('vps_deploy_config_v6');
             if (saved) {
                 try {
                     const parsed = JSON.parse(saved);
@@ -762,7 +902,7 @@ php artisan config:cache</code></pre>
             config.phpVersion = document.getElementById('inputPhpVersion').value || '8.3';
             config.appName = document.getElementById('inputAppName').value.trim() || 'Laravel';
 
-            localStorage.setItem('vps_deploy_config_v5', JSON.stringify(config));
+            localStorage.setItem('vps_deploy_config_v6', JSON.stringify(config));
 
             document.getElementById('labelFolder').textContent = config.folderName;
             document.getElementById('labelDomain').textContent = config.domain;
@@ -778,7 +918,7 @@ php artisan config:cache</code></pre>
         }
 
         function resetDefaultConfig() {
-            localStorage.removeItem('vps_deploy_config_v5');
+            localStorage.removeItem('vps_deploy_config_v6');
             document.getElementById('inputRepoUrl').value = 'https://github.com/Masmas99/Masmas99';
             document.getElementById('inputFolderName').value = 'Masmas99';
             document.getElementById('inputDomain').value = 'masmas.domainanda.com';
@@ -799,6 +939,7 @@ php artisan config:cache</code></pre>
             const dbP = config.dbPassword;
             const app = config.appName;
             const r = config.repoUrl;
+            const isAddMode = config.mode === 'add';
 
             // Dynamic Labels for PHP
             const lblB = document.getElementById('labelPhpVersionB');
@@ -823,7 +964,7 @@ sudo apt install -y php${v} php${v}-cli php${v}-fpm php${v}-mysql php${v}-common
 `sudo update-alternatives --set php /usr/bin/php${v}
 php -v`;
 
-            // 2A: Clean git clone without unnecessary trailing folder if matching
+            // 2A
             const repoName = getRepoNameFromUrl(r);
             let cloneCmd = `sudo git clone ${r}`;
             if (f && f !== repoName) {
@@ -853,10 +994,10 @@ EXIT;`;
             }
 
             document.getElementById('cmd-4b').textContent = 
-`APP_NAME=${app}
-APP_ENV=local
+`APP_NAME="${app}"
+APP_ENV=production
 APP_KEY="base64:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-APP_DEBUG=true
+APP_DEBUG=false
 APP_URL=${formattedAppUrl}
 
 DB_CONNECTION=mysql
@@ -873,12 +1014,16 @@ sudo chmod -R 775 /var/www/${targetDir}/storage /var/www/${targetDir}/bootstrap/
 
             // 6A
             document.getElementById('cmd-6a').textContent = `sudo nano /etc/nginx/sites-available/${targetDir}`;
+            document.getElementById('nginxFileTitle').textContent = `/etc/nginx/sites-available/${targetDir}`;
 
-            // 6B
+            // 6B (Remove default_server in Add Project Mode so existing sites are untouched)
+            const listenDirectives = isAddMode
+                ? `    listen 80;\n    listen [::]:80;`
+                : `    listen 80 default_server;\n    listen [::]:80 default_server;`;
+
             document.getElementById('cmd-6b').textContent = 
 `server {
-    listen 80 default_server;
-    listen [::]:80 default_server;
+${listenDirectives}
     server_name ${d};
     root /var/www/${targetDir}/public;
 
@@ -909,13 +1054,21 @@ sudo chmod -R 775 /var/www/${targetDir}/storage /var/www/${targetDir}/bootstrap/
     }
 }`;
 
-            // 6C
-            document.getElementById('cmd-6c').textContent = 
+            // 6C (Zero downtime reload in Add Project Mode)
+            if (isAddMode) {
+                document.getElementById('cmd-6c').textContent = 
+`sudo ln -sf /etc/nginx/sites-available/${targetDir} /etc/nginx/sites-enabled/
+sudo nginx -t
+sudo systemctl reload php${v}-fpm
+sudo systemctl reload nginx`;
+            } else {
+                document.getElementById('cmd-6c').textContent = 
 `sudo rm -f /etc/nginx/sites-enabled/default
 sudo ln -sf /etc/nginx/sites-available/${targetDir} /etc/nginx/sites-enabled/
 sudo nginx -t
 sudo systemctl restart php${v}-fpm
 sudo systemctl reload nginx`;
+            }
 
             // 7B
             document.getElementById('cmd-7b').textContent = `sudo certbot --nginx -d ${d}`;
@@ -1006,11 +1159,11 @@ php artisan config:cache`;
                 const cb = document.querySelector(`input[data-step="${i}"]`);
                 if (cb && cb.checked) checked.push(i);
             }
-            localStorage.setItem('vps_deploy_checklist_v2', JSON.stringify(checked));
+            localStorage.setItem('vps_deploy_checklist_v3', JSON.stringify(checked));
         }
 
         function loadChecklist() {
-            const saved = localStorage.getItem('vps_deploy_checklist_v2');
+            const saved = localStorage.getItem('vps_deploy_checklist_v3');
             if (saved) {
                 try {
                     const checked = JSON.parse(saved);
@@ -1028,19 +1181,24 @@ php artisan config:cache`;
         }
 
         function updateChecklistUI() {
+            const isAddMode = config.mode === 'add';
+            const startStep = isAddMode ? 2 : 1;
+            const totalSteps = isAddMode ? 6 : 7;
             let count = 0;
-            for (let i = 1; i <= 7; i++) {
+
+            for (let i = startStep; i <= 7; i++) {
                 const cb = document.querySelector(`input[data-step="${i}"]`);
                 if (cb && cb.checked) count++;
             }
-            const pct = Math.round((count / 7) * 100);
+
+            const pct = Math.round((count / totalSteps) * 100);
             document.getElementById('topProgressBar').style.width = pct + '%';
             document.getElementById('sideProgressBar').style.width = pct + '%';
-            document.getElementById('progressLabel').textContent = `${count} / 7 Selesai`;
+            document.getElementById('progressLabel').textContent = `${count} / ${totalSteps} Selesai`;
         }
 
         function resetChecklist() {
-            localStorage.removeItem('vps_deploy_checklist_v2');
+            localStorage.removeItem('vps_deploy_checklist_v3');
             for (let i = 1; i <= 7; i++) {
                 const cb = document.querySelector(`input[data-step="${i}"]`);
                 if (cb) cb.checked = false;
@@ -1058,6 +1216,7 @@ php artisan config:cache`;
             const val = e.target.value.toLowerCase().trim();
             const sections = document.querySelectorAll('.step-section');
             sections.forEach(sec => {
+                if (config.mode === 'add' && sec.id === 'langkah-1') return;
                 const text = sec.textContent.toLowerCase();
                 if (!val || text.includes(val)) {
                     sec.style.display = 'block';
@@ -1101,7 +1260,7 @@ php artisan config:cache`;
         // Init
         document.addEventListener('DOMContentLoaded', () => {
             loadStoredConfig();
-            updateAllSnippets();
+            setDeployMode(config.mode || 'initial');
             loadChecklist();
         });
     </script>
