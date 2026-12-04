@@ -1,1268 +1,1726 @@
 <!DOCTYPE html>
-<html lang="id" class="scroll-smooth">
+<html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cara Deploy Laravel dari GitHub ke VPS Ubuntu</title>
-    <meta name="description" content="Panduan lengkap dan interaktif Deploy Laravel dari GitHub ke VPS Ubuntu (Nginx, PHP 8.3, MySQL, SSL) serta Multi-Project.">
+    <meta name="description" content="Panduan interaktif deploy Laravel dari GitHub ke VPS Ubuntu: Nginx, PHP-FPM, MySQL, HTTPS Let's Encrypt, untuk VPS baru maupun multi-proyek.">
+    <meta name="theme-color" content="#F53003">
 
-    <!-- Google Fonts: Inter & JetBrains Mono -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                        mono: ['"JetBrains Mono"', 'monospace'],
-                    }
-                }
-            }
-        }
-    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
     <style>
+        :root {
+            --bg: #F4F5F7;
+            --surface: #FFFFFF;
+            --ink: #151922;
+            --muted: #5D6573;
+            --line: #DFE3E9;
+            --line-strong: #C7CDD6;
+            --red: #F53003;
+            --red-ink: #C42702;
+            --red-soft: #FFF3EF;
+            --code: #171C27;
+            --code-bar: #1F2532;
+            --code-ink: #E6E9EF;
+            --code-dim: #7E879A;
+            --ok: #0E9F6E;
+            --ok-soft: #EAF8F2;
+            --warn: #A15C07;
+            --warn-soft: #FFF7E8;
+            --radius: 14px;
+            --font-display: 'Bricolage Grotesque', 'Instrument Sans', system-ui, sans-serif;
+            --font-body: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+            --font-mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; }
+        html { scroll-behavior: smooth; scroll-padding-top: 88px; }
         body {
-            background-color: #ffffff;
-            color: #1e293b;
+            margin: 0;
+            background: var(--bg);
+            color: var(--ink);
+            font-family: var(--font-body);
+            font-size: 15px;
+            line-height: 1.55;
+            -webkit-font-smoothing: antialiased;
         }
-        pre code {
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.84rem;
-            line-height: 1.5;
+        a { color: var(--red-ink); }
+        code, kbd { font-family: var(--font-mono); font-size: 0.86em; }
+        p code, li code, .callout code, .msg code, .hint code {
+            background: #EEF0F3;
+            border: 1px solid var(--line);
+            border-radius: 5px;
+            padding: 0.05em 0.35em;
         }
-        .code-box {
-            background-color: #0f172a;
-            color: #f8fafc;
-            border-radius: 0.5rem;
-            overflow-x: auto;
+        kbd {
+            background: var(--surface);
+            border: 1px solid var(--line-strong);
+            border-bottom-width: 2px;
+            border-radius: 5px;
+            padding: 0.05em 0.4em;
         }
-        /* Custom scrollbar */
-        ::-webkit-scrollbar {
-            width: 7px;
-            height: 7px;
+        button { font: inherit; cursor: pointer; }
+        :focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+        [hidden] { display: none !important; }
+
+        .wrap { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+
+        /* ---------- Top bar ---------- */
+        .topbar {
+            position: sticky; top: 0; z-index: 40;
+            background: rgba(255,255,255,0.94);
+            backdrop-filter: saturate(1.4) blur(8px);
+            border-bottom: 1px solid var(--line);
         }
-        ::-webkit-scrollbar-track {
-            background: #f1f5f9;
+        .topbar-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 62px; }
+        .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); min-width: 0; }
+        .brand svg { width: 28px; height: 28px; color: var(--red); flex-shrink: 0; }
+        .brand-name { font-family: var(--font-display); font-weight: 700; font-size: 1.02rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .top-actions { display: flex; align-items: center; gap: 14px; }
+        .top-progress { font-size: 13px; color: var(--muted); white-space: nowrap; }
+        .top-progress strong { color: var(--ink); }
+        .bar { height: 3px; background: var(--line); }
+        .bar-fill { height: 100%; width: 0; background: var(--red); transition: width .35s ease, background-color .35s ease; }
+        .bar-fill.complete { background: var(--ok); }
+
+        .btn {
+            display: inline-flex; align-items: center; gap: 8px;
+            border-radius: 9px; border: 1px solid transparent;
+            padding: 8px 14px; font-weight: 600; font-size: 14px;
+            text-decoration: none; transition: background-color .15s, border-color .15s, color .15s;
         }
-        ::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 4px;
+        .btn svg { width: 16px; height: 16px; }
+        .btn.primary { background: var(--red); color: #fff; }
+        .btn.primary:hover { background: var(--red-ink); }
+        .btn.dark { background: var(--ink); color: #fff; }
+        .btn.dark:hover { background: #2A303C; }
+        .btn.ghost { background: var(--surface); border-color: var(--line-strong); color: var(--ink); }
+        .btn.ghost:hover { border-color: var(--ink); }
+        .btn.ok { background: var(--ok); color: #fff; }
+        .link-btn { background: none; border: 0; padding: 0; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; font-size: 13px; }
+        .link-btn:hover { color: var(--ink); }
+
+        /* ---------- Intro ---------- */
+        .intro { padding: 44px 0 28px; }
+        .intro h1 {
+            font-family: var(--font-display);
+            font-weight: 800;
+            font-size: clamp(2.1rem, 4.6vw, 3.4rem);
+            line-height: 1.04;
+            letter-spacing: -0.025em;
+            margin: 0 0 14px;
+            max-width: 15ch;
         }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #94a3b8;
+        .intro-lead { font-size: 1.05rem; color: var(--muted); max-width: 62ch; margin: 0 0 28px; }
+        .demo-tok {
+            font-family: var(--font-mono); font-size: 0.86em;
+            background: var(--code); color: #FFC2AE;
+            padding: 0.1em 0.45em; border-radius: 5px;
+            box-shadow: inset 0 -1px 0 rgba(255,140,110,.6);
+        }
+
+        .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 860px; }
+        .mode-opt {
+            text-align: left; background: var(--surface);
+            border: 1.5px solid var(--line); border-radius: var(--radius);
+            padding: 16px 18px; display: flex; gap: 14px; align-items: flex-start;
+            transition: border-color .15s, background-color .15s;
+        }
+        .mode-opt:hover { border-color: var(--line-strong); }
+        .mode-opt .radio {
+            width: 18px; height: 18px; border-radius: 50%;
+            border: 2px solid var(--line-strong); margin-top: 2px; flex-shrink: 0;
+            transition: border .15s;
+        }
+        .mode-opt[aria-pressed="true"] { border-color: var(--red); background: var(--red-soft); }
+        .mode-opt[aria-pressed="true"] .radio { border: 5.5px solid var(--red); }
+        .mode-title { display: block; font-weight: 700; font-size: 15px; color: var(--ink); }
+        .mode-desc { display: block; font-size: 13.5px; color: var(--muted); margin-top: 2px; }
+        .mode-note {
+            max-width: 860px; margin-top: 14px; font-size: 14px;
+            padding: 12px 16px; border-radius: 10px;
+            background: var(--surface); border: 1px solid var(--line);
+        }
+        .mode-note ul { margin: 6px 0 0; padding-left: 20px; }
+        .mode-note li { margin: 2px 0; }
+
+        /* ---------- Parameters ---------- */
+        .params {
+            background: var(--surface); border: 1px solid var(--line);
+            border-radius: var(--radius); padding: 24px 26px 22px; margin-bottom: 40px;
+        }
+        .params-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 18px; margin-bottom: 18px; }
+        .params-head h2 { font-family: var(--font-display); font-size: 1.35rem; margin: 0; letter-spacing: -0.01em; }
+        .params-meta { display: flex; align-items: center; gap: 16px; font-size: 13px; color: var(--muted); }
+        .save-state { display: inline-flex; align-items: center; gap: 6px; }
+        .save-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+        .save-state.pulse::before { animation: pulse .8s ease; }
+        @keyframes pulse { 0% { transform: scale(1); } 40% { transform: scale(1.9); } 100% { transform: scale(1); } }
+
+        .param-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 32px; }
+        fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+        legend { font-weight: 700; font-size: 14px; padding: 0; margin-bottom: 10px; color: var(--ink); }
+        .field { margin-bottom: 14px; }
+        .field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; color: #2B313C; }
+        .field label .opt { font-weight: 400; color: var(--muted); }
+        .input, select.input {
+            width: 100%; font-family: var(--font-mono); font-size: 13.5px; color: var(--ink);
+            background: #FBFBFC; border: 1px solid var(--line-strong); border-radius: 8px;
+            padding: 8px 10px; transition: border-color .15s, box-shadow .15s, background-color .15s;
+        }
+        .input:focus { outline: none; border-color: var(--ink); background: #fff; box-shadow: 0 0 0 3px rgba(21,25,34,.08); }
+        .field.has-err .input { border-color: var(--red); }
+        .field.ping .input { box-shadow: 0 0 0 4px rgba(245,48,3,.25); border-color: var(--red); }
+        .input-row { display: flex; gap: 6px; }
+        .input-row .input { flex: 1; min-width: 0; }
+        .icon-btn {
+            flex-shrink: 0; border: 1px solid var(--line-strong); background: var(--surface);
+            border-radius: 8px; padding: 0 10px; font-size: 12.5px; font-weight: 600; color: var(--ink);
+        }
+        .icon-btn:hover { border-color: var(--ink); }
+        .hint { font-size: 12.5px; color: var(--muted); margin: 5px 0 0; }
+        .msgs:empty { display: none; }
+        .msg { font-size: 12.5px; margin: 5px 0 0; padding-left: 16px; position: relative; }
+        .msg::before { content: ""; position: absolute; left: 2px; top: 0.5em; width: 7px; height: 7px; border-radius: 50%; }
+        .msg.info { color: var(--muted); }
+        .msg.info::before { background: var(--line-strong); }
+        .msg.warn { color: var(--warn); }
+        .msg.warn::before { background: #E8A33D; }
+        .msg.err { color: var(--red-ink); }
+        .msg.err::before { background: var(--red); }
+        .params-summary { font-size: 13px; margin: 6px 0 0; color: var(--red-ink); font-weight: 600; }
+
+        /* ---------- Layout ---------- */
+        .layout { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 40px; align-items: start; padding-bottom: 80px; }
+        .layout > main { min-width: 0; }
+
+        /* Rail (navigation) */
+        .rail { position: sticky; top: 86px; min-width: 0; }
+        .search { position: relative; margin-bottom: 20px; }
+        .search .input { font-family: var(--font-body); font-size: 14px; padding-right: 34px; }
+        .search kbd { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--muted); }
+        .rail-title { font-size: 13px; font-weight: 600; color: var(--muted); margin: 0 0 10px; }
+        .rail-list { list-style: none; margin: 0; padding: 0; position: relative; }
+        .rail-list::before {
+            content: ""; position: absolute; left: 13px; top: 14px; bottom: 14px; width: 2px; background: var(--line);
+        }
+        .rail-fill { position: absolute; left: 13px; top: 14px; width: 2px; height: 0; background: var(--ok); transition: height .4s ease; }
+        .rail-item {
+            position: relative; display: flex; align-items: center; gap: 12px;
+            padding: 7px 8px 7px 0; text-decoration: none; color: var(--muted); font-size: 14px; font-weight: 500;
+            border-radius: 8px;
+        }
+        .rail-item:hover { color: var(--ink); }
+        .dot {
+            width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+            display: grid; place-items: center;
+            background: var(--bg); border: 2px solid var(--line-strong);
+            font-size: 12px; font-weight: 700; color: var(--muted);
+            transition: background-color .2s, border-color .2s, color .2s;
+        }
+        .rail-item.current { color: var(--ink); font-weight: 600; }
+        .rail-item.current .dot { border-color: var(--red); color: var(--red); background: var(--surface); }
+        .rail-item.done .dot { background: var(--ok); border-color: var(--ok); color: transparent; }
+        .rail-item.done .dot::after, .num-check::after {
+            content: ""; width: 10px; height: 6px; border-left: 2.5px solid #fff; border-bottom: 2.5px solid #fff;
+            transform: rotate(-45deg) translate(1px, -1px); position: absolute;
+        }
+        .rail-item .dot { position: relative; }
+        .rail-sub { list-style: none; margin: 8px 0 0; padding: 14px 0 0; border-top: 1px solid var(--line); }
+        .rail-sub .rail-item { padding-left: 4px; }
+        .rail-sub .dot { width: 22px; height: 22px; font-size: 12px; border-width: 1.5px; margin: 0 3px; }
+
+        /* Steps */
+        .search-status { font-size: 13.5px; color: var(--muted); margin: 0 0 14px; }
+        .empty {
+            background: var(--surface); border: 1px dashed var(--line-strong); border-radius: var(--radius);
+            padding: 28px; text-align: center; color: var(--muted);
+        }
+        .step {
+            background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+            margin-bottom: 14px; transition: border-color .2s, box-shadow .2s;
+        }
+        .step.open { border-color: var(--line-strong); box-shadow: 0 1px 0 var(--line), 0 12px 28px -18px rgba(21,25,34,.25); }
+        .step.done { border-color: #BFE7D7; }
+        .step h2 { margin: 0; }
+        .step-toggle {
+            width: 100%; display: flex; align-items: center; gap: 16px; text-align: left;
+            background: none; border: 0; padding: 18px 22px; color: inherit; border-radius: var(--radius);
+        }
+        .num {
+            position: relative; width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0;
+            display: grid; place-items: center; background: var(--ink); color: #fff;
+            font-family: var(--font-display); font-weight: 700; font-size: 15px;
+            transition: background-color .2s;
+        }
+        .step.done .num { background: var(--ok); color: transparent; }
+        .step.bonus .num { background: var(--bg); color: var(--ink); border: 1.5px solid var(--line-strong); }
+        .step-titles { flex: 1; min-width: 0; }
+        .step-title { display: block; font-family: var(--font-display); font-weight: 700; font-size: 1.14rem; letter-spacing: -0.01em; line-height: 1.25; }
+        .step-sum { display: block; font-size: 13.5px; color: var(--muted); margin-top: 2px; font-family: var(--font-body); font-weight: 400; }
+        .badge-done { display: none; font-size: 12px; font-weight: 600; color: var(--ok); background: var(--ok-soft); padding: 3px 9px; border-radius: 99px; }
+        .step.done .badge-done { display: inline-block; }
+        .chev { width: 18px; height: 18px; color: var(--muted); flex-shrink: 0; transition: transform .2s; }
+        .step.open .chev { transform: rotate(180deg); }
+        .step-body { display: none; padding: 0 22px 22px 72px; }
+        .step.open .step-body, .searching .step-body { display: block; }
+
+        .sub { margin-top: 18px; }
+        .sub:first-child { margin-top: 2px; }
+        .sub h3 { font-size: 14.5px; font-weight: 600; margin: 0 0 8px; display: flex; gap: 8px; align-items: baseline; }
+        .letter { font-family: var(--font-mono); font-size: 12.5px; color: var(--red); font-weight: 600; }
+        .note { font-size: 13.5px; color: var(--muted); margin: 8px 0 0; max-width: 75ch; }
+        .callout {
+            font-size: 13.5px; padding: 11px 14px; border-radius: 9px; margin: 0 0 10px;
+            border-left: 3px solid; max-width: 80ch;
+        }
+        .callout.warn { background: var(--warn-soft); border-color: #E8A33D; color: #5C3A06; }
+        .callout.info { background: #F2F4F7; border-color: var(--ink); color: #2B313C; }
+        .callout.ok { background: var(--ok-soft); border-color: var(--ok); color: #0B4F38; }
+        .step-intro:empty { display: none; }
+        .step-intro { margin-bottom: 4px; }
+
+        .code { background: var(--code); border-radius: 10px; overflow: hidden; }
+        .code-bar {
+            display: flex; align-items: center; justify-content: space-between; gap: 10px;
+            background: var(--code-bar); padding: 7px 8px 7px 14px;
+            font-family: var(--font-mono); font-size: 12px; color: var(--code-dim);
+        }
+        .code-bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .copy {
+            flex-shrink: 0; background: #2C3443; color: var(--code-ink); border: 0; border-radius: 6px;
+            padding: 4px 11px; font-size: 12px; font-weight: 600; font-family: var(--font-body);
+            transition: background-color .15s;
+        }
+        .copy:hover { background: #3A4456; }
+        .copy.copied { background: var(--ok); color: #fff; }
+        .code pre { margin: 0; padding: 14px 16px; overflow-x: auto; }
+        .code code { font-size: 13px; line-height: 1.7; color: var(--code-ink); white-space: pre; }
+        .cm { color: var(--code-dim); }
+        .tok {
+            color: #FFC2AE; background: rgba(245,48,3,.16); border-radius: 4px; padding: 0 2px;
+            box-shadow: inset 0 -1px 0 rgba(255,140,110,.6); cursor: pointer;
+            transition: background-color .15s;
+        }
+        .tok:hover { background: rgba(245,48,3,.34); }
+        .tok:focus-visible { outline: 2px solid #FFC2AE; outline-offset: 1px; }
+        .tok.flash { animation: tokflash 1s ease-out; }
+        @keyframes tokflash {
+            0% { background: var(--red); color: #fff; }
+            100% { background: rgba(245,48,3,.16); color: #FFC2AE; }
+        }
+
+        .step-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+        .foot-hint { font-size: 13px; color: var(--muted); }
+
+        .finish {
+            border: 1.5px solid var(--ok); background: var(--ok-soft); border-radius: var(--radius);
+            padding: 22px 24px; margin: 6px 0 30px; animation: rise .45s ease-out;
+        }
+        .finish h2 { font-family: var(--font-display); margin: 0 0 6px; font-size: 1.4rem; color: #0B4F38; }
+        .finish p { margin: 0 0 14px; color: #1F5C46; }
+        @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+        .group-title { font-family: var(--font-display); font-size: 1.15rem; margin: 34px 0 12px; }
+
+        /* Dialog */
+        dialog {
+            width: min(920px, 94vw); max-height: 90vh; border: 0; border-radius: 16px; padding: 0;
+            box-shadow: 0 30px 80px -20px rgba(0,0,0,.45); color: var(--ink);
+        }
+        dialog::backdrop { background: rgba(21,25,34,.55); }
+        .dlg-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 22px; border-bottom: 1px solid var(--line); }
+        .dlg-head h2 { font-family: var(--font-display); margin: 0; font-size: 1.25rem; }
+        .dlg-body { padding: 18px 22px 22px; overflow-y: auto; max-height: calc(90vh - 70px); }
+        .dlg-body .code pre { max-height: 46vh; }
+        .dlg-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 0; }
+        .close-x { background: none; border: 0; font-size: 22px; line-height: 1; color: var(--muted); padding: 4px 8px; border-radius: 6px; }
+        .close-x:hover { color: var(--ink); background: var(--bg); }
+
+        /* Toast */
+        .toast {
+            position: fixed; left: 50%; bottom: 24px; z-index: 60;
+            transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+            background: var(--ink); color: #fff; font-size: 14px; font-weight: 500;
+            padding: 10px 16px; border-radius: 10px; box-shadow: 0 10px 30px -10px rgba(0,0,0,.5);
+            transition: opacity .2s, transform .2s;
+        }
+        .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+        footer { border-top: 1px solid var(--line); padding: 22px 0 40px; font-size: 13px; color: var(--muted); }
+
+        /* ---------- Responsive ---------- */
+        @media (max-width: 1020px) {
+            .param-groups { grid-template-columns: 1fr 1fr; }
+        }
+        @media (max-width: 860px) {
+            .layout { grid-template-columns: 1fr; gap: 18px; }
+            .rail { position: static; }
+            .rail-list { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; }
+            .rail-list::before, .rail-fill, .rail-sub, .rail-title { display: none; }
+            .rail-item { padding: 6px 12px 6px 6px; border: 1px solid var(--line); background: var(--surface); border-radius: 99px; white-space: nowrap; font-size: 13px; }
+            .dot { width: 22px; height: 22px; font-size: 11px; }
+            .step-body { padding: 0 18px 20px; }
+            .step-toggle { padding: 16px 18px; gap: 12px; }
+            .top-progress { display: none; }
+        }
+        @media (max-width: 640px) {
+            .wrap { padding: 0 16px; }
+            .mode-switch, .param-groups { grid-template-columns: 1fr; }
+            .params { padding: 20px 18px; }
+            .btn-label-long { display: none; }
+            .intro { padding-top: 30px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            html { scroll-behavior: auto; }
+            *, *::before, *::after { animation: none !important; transition: none !important; }
         }
         @media print {
-            .no-print {
-                display: none !important;
-            }
-            body {
-                background: white !important;
-                color: black !important;
-            }
-            .code-box {
-                background: #f8fafc !important;
-                color: #0f172a !important;
-                border: 1px solid #cbd5e1 !important;
-            }
+            .topbar, .rail, .mode-switch, .params, .step-foot, .copy, .toast, footer { display: none !important; }
+            body { background: #fff; }
+            .layout { display: block; }
+            .step-body { display: block !important; padding-left: 22px; }
+            .code { background: #F6F7F9; border: 1px solid var(--line); }
+            .code code, .tok { color: #111; background: none; box-shadow: none; }
         }
     </style>
 </head>
-<body class="bg-white text-slate-800 antialiased font-sans">
+<body>
 
-    <!-- Header -->
-    <header class="border-b border-slate-200 bg-white sticky top-0 z-30 shadow-sm">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-16">
-                <!-- Logo & Title -->
-                <div class="flex items-center gap-3">
-                    <svg class="h-8 w-8 text-[#FF2D20] shrink-0" viewBox="0 0 316 316" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M305.8 81.125C305.77 80.995 305.69 80.885 305.65 80.755C305.56 80.525 305.49 80.285 305.37 80.075C305.29 79.935 305.17 79.815 305.07 79.685C304.94 79.515 304.83 79.325 304.68 79.175C304.55 79.045 304.39 78.955 304.25 78.845C304.09 78.715 303.95 78.575 303.77 78.475L251.32 48.275C249.97 47.495 248.31 47.495 246.96 48.275L194.51 78.475C194.33 78.575 194.19 78.725 194.03 78.845C193.89 78.955 193.73 79.045 193.6 79.175C193.45 79.325 193.34 79.515 193.21 79.685C193.11 79.815 192.99 79.935 192.91 80.075C192.79 80.285 192.71 80.525 192.63 80.755C192.58 80.875 192.51 80.995 192.48 81.125C192.38 81.495 192.33 81.875 192.33 82.265V139.625L148.62 164.795V52.575C148.62 52.185 148.57 51.805 148.47 51.435C148.44 51.305 148.36 51.195 148.32 51.065C148.23 50.835 148.16 50.595 148.04 50.385C147.96 50.245 147.84 50.125 147.74 49.995C147.61 49.825 147.5 49.635 147.35 49.485C147.22 49.355 147.06 49.265 146.92 49.155C146.76 49.025 146.62 48.885 146.44 48.785L93.99 18.585C92.64 17.805 90.98 17.805 89.63 18.585L37.18 48.785C37 48.885 36.86 49.035 36.7 49.155C36.56 49.265 36.4 49.355 36.27 49.485C36.12 49.635 36.01 49.825 35.88 49.995C35.78 50.125 35.66 50.245 35.58 50.385C35.46 50.595 35.38 50.835 35.3 51.065C35.25 51.185 35.18 51.305 35.15 51.435C35.05 51.805 35 52.185 35 52.575V232.235C35 233.795 35.84 235.245 37.19 236.025L142.1 296.425C142.33 296.555 142.58 296.635 142.82 296.725C142.93 296.765 143.04 296.835 143.16 296.865C143.53 296.965 143.9 297.015 144.28 297.015C144.66 297.015 145.03 296.965 145.4 296.865C145.5 296.835 145.59 296.775 145.69 296.745C145.95 296.655 146.21 296.565 146.45 296.435L251.36 236.035C252.72 235.255 253.55 233.815 253.55 232.245V174.885L303.81 145.945C305.17 145.165 306 143.725 306 142.155V82.265C305.95 81.875 305.89 81.495 305.8 81.125ZM144.2 227.205L100.57 202.515L146.39 176.135L196.66 147.195L240.33 172.335L208.29 190.625L144.2 227.205Z"/>
-                    </svg>
-                    <div>
-                        <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">Cara Deploy Laravel ke VPS Ubuntu</h1>
-                        <p class="text-xs text-slate-500 hidden sm:block">Nginx + PHP-FPM + MySQL + SSL (Single & Multi-Project)</p>
-                    </div>
-                </div>
-
-                <!-- Action Controls -->
-                <div class="flex items-center gap-2 no-print">
-                    <a href="#generator-box" class="px-3.5 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded text-xs font-semibold shadow-sm transition">
-                        Atur Parameter
-                    </a>
-                </div>
+    <header class="topbar">
+        <div class="wrap topbar-inner">
+            <a class="brand" href="#top" aria-label="Kembali ke atas">
+                <svg viewBox="0 0 316 316" fill="currentColor" aria-hidden="true">
+                    <path d="M305.8 81.125C305.77 80.995 305.69 80.885 305.65 80.755C305.56 80.525 305.49 80.285 305.37 80.075C305.29 79.935 305.17 79.815 305.07 79.685C304.94 79.515 304.83 79.325 304.68 79.175C304.55 79.045 304.39 78.955 304.25 78.845C304.09 78.715 303.95 78.575 303.77 78.475L251.32 48.275C249.97 47.495 248.31 47.495 246.96 48.275L194.51 78.475C194.33 78.575 194.19 78.725 194.03 78.845C193.89 78.955 193.73 79.045 193.6 79.175C193.45 79.325 193.34 79.515 193.21 79.685C193.11 79.815 192.99 79.935 192.91 80.075C192.79 80.285 192.71 80.525 192.63 80.755C192.58 80.875 192.51 80.995 192.48 81.125C192.38 81.495 192.33 81.875 192.33 82.265V139.625L148.62 164.795V52.575C148.62 52.185 148.57 51.805 148.47 51.435C148.44 51.305 148.36 51.195 148.32 51.065C148.23 50.835 148.16 50.595 148.04 50.385C147.96 50.245 147.84 50.125 147.74 49.995C147.61 49.825 147.5 49.635 147.35 49.485C147.22 49.355 147.06 49.265 146.92 49.155C146.76 49.025 146.62 48.885 146.44 48.785L93.99 18.585C92.64 17.805 90.98 17.805 89.63 18.585L37.18 48.785C37 48.885 36.86 49.035 36.7 49.155C36.56 49.265 36.4 49.355 36.27 49.485C36.12 49.635 36.01 49.825 35.88 49.995C35.78 50.125 35.66 50.245 35.58 50.385C35.46 50.595 35.38 50.835 35.3 51.065C35.25 51.185 35.18 51.305 35.15 51.435C35.05 51.805 35 52.185 35 52.575V232.235C35 233.795 35.84 235.245 37.19 236.025L142.1 296.425C142.33 296.555 142.58 296.635 142.82 296.725C142.93 296.765 143.04 296.835 143.16 296.865C143.53 296.965 143.9 297.015 144.28 297.015C144.66 297.015 145.03 296.965 145.4 296.865C145.5 296.835 145.59 296.775 145.69 296.745C145.95 296.655 146.21 296.565 146.45 296.435L251.36 236.035C252.72 235.255 253.55 233.815 253.55 232.245V174.885L303.81 145.945C305.17 145.165 306 143.725 306 142.155V82.265C305.95 81.875 305.89 81.495 305.8 81.125ZM144.2 227.205L100.57 202.515L146.39 176.135L196.66 147.195L240.33 172.335L208.29 190.625L144.2 227.205Z"/>
+                </svg>
+                <span class="brand-name">Deploy Laravel ke VPS</span>
+            </a>
+            <div class="top-actions">
+                <span class="top-progress" id="topProgress" aria-live="polite"></span>
+                <button type="button" class="btn dark" id="openScript">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-6-6-6"/><path d="M12 19h8"/></svg>
+                    <span>Skrip <span class="btn-label-long">deploy otomatis</span></span>
+                </button>
             </div>
         </div>
-
-        <!-- Progress Bar Indicator -->
-        <div class="w-full bg-slate-100 h-1">
-            <div id="topProgressBar" class="bg-red-600 h-1 transition-all duration-300" style="width: 0%"></div>
-        </div>
+        <div class="bar"><div class="bar-fill" id="topBar"></div></div>
     </header>
 
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        
-        <!-- PARAMETER GENERATOR BOX -->
-        <div id="generator-box" class="mb-10 p-6 bg-slate-50 border border-slate-200 rounded-xl shadow-sm">
-            
-            <!-- MODE DEPLOYMENT SELECTOR (NEW FEATURE) -->
-            <div class="mb-5 pb-5 border-b border-slate-200">
-                <label class="block text-xs font-bold uppercase tracking-wider text-slate-900 mb-2.5">Pilih Skenario Deployment:</label>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <!-- Mode 1: Initial Setup -->
-                    <button type="button" id="btnModeInitial" onclick="setDeployMode('initial')" 
-                            class="text-left p-3.5 rounded-lg border-2 border-red-600 bg-white shadow-sm transition flex items-start gap-3">
-                        <div class="w-4 h-4 rounded-full border-4 border-red-600 mt-0.5 shrink-0" id="radioInitial"></div>
-                        <div>
-                            <div class="text-xs font-bold text-slate-900">1. Setup VPS Baru (Proyek Pertama)</div>
-                            <p class="text-[11px] text-slate-500 mt-0.5 leading-relaxed">VPS masih kosong. Menjalankan instalasi lengkap Nginx, MySQL, PHP, Composer, Node.js, dan setup proyek pertama.</p>
-                        </div>
-                    </button>
+    <div class="wrap" id="top">
+        <section class="intro">
+            <h1>Deploy Laravel ke VPS Ubuntu</h1>
+            <p class="intro-lead">
+                Dari <code>git clone</code> sampai HTTPS. Isi data proyek sekali, lalu semua perintah di bawah menyesuaikan sendiri.
+                Nilai yang disorot seperti <span class="demo-tok">nama-domain</span> di dalam kode bisa diklik untuk diubah.
+            </p>
 
-                    <!-- Mode 2: Multi-Project / Add New App -->
-                    <button type="button" id="btnModeAdd" onclick="setDeployMode('add')" 
-                            class="text-left p-3.5 rounded-lg border border-slate-300 bg-slate-100/70 hover:bg-white transition flex items-start gap-3">
-                        <div class="w-4 h-4 rounded-full border-2 border-slate-400 mt-0.5 shrink-0" id="radioAdd"></div>
-                        <div>
-                            <div class="flex items-center gap-2">
-                                <span class="text-xs font-bold text-slate-900">2. Tambah Proyek Baru (Multi-App)</span>
-                                <span class="px-1.5 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-800 rounded">Aman untuk App Lama</span>
-                            </div>
-                            <p class="text-[11px] text-slate-500 mt-0.5 leading-relaxed">VPS sudah berjalan. Otomatis melewati instalasi paket dasar dan mengamankan Nginx agar tidak menimpa proyek lain.</p>
-                        </div>
-                    </button>
+            <div class="mode-switch" role="group" aria-label="Pilih kondisi VPS">
+                <button type="button" class="mode-opt" data-mode="initial" aria-pressed="true">
+                    <span class="radio" aria-hidden="true"></span>
+                    <span>
+                        <span class="mode-title">VPS baru, proyek pertama</span>
+                        <span class="mode-desc">Server masih kosong. Pasang Nginx, MySQL, PHP, Composer, dan Node.js dari awal.</span>
+                    </span>
+                </button>
+                <button type="button" class="mode-opt" data-mode="add" aria-pressed="false">
+                    <span class="radio" aria-hidden="true"></span>
+                    <span>
+                        <span class="mode-title">Tambah proyek ke VPS yang sudah jalan</span>
+                        <span class="mode-desc">Lewati instalasi dasar. Proyek lama di server tidak disentuh.</span>
+                    </span>
+                </button>
+            </div>
+            <div class="mode-note" id="modeNote"></div>
+        </section>
+
+        <section class="params" id="params" aria-labelledby="paramsTitle">
+            <div class="params-head">
+                <h2 id="paramsTitle">Data proyek</h2>
+                <div class="params-meta">
+                    <span class="save-state" id="saveState">Tersimpan otomatis di browser ini</span>
+                    <button type="button" class="link-btn" id="resetParams">Kembalikan contoh</button>
                 </div>
             </div>
 
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-3 mb-4">
-                <div>
-                    <h2 class="text-sm font-bold uppercase tracking-wider text-slate-900">Generator Parameter Proyek (Otomatis)</h2>
-                    <p class="text-xs text-slate-600">Ubah nilai di bawah ini, maka seluruh perintah bash, konfigurasi MySQL, .env, Nginx, dan SSL di bawah otomatis berubah.</p>
-                </div>
-                <div class="flex gap-2">
-                    <button onclick="resetDefaultConfig()" class="text-xs text-slate-500 hover:text-slate-800 underline">
-                        Reset Default
-                    </button>
-                    <button onclick="applyConfiguration()" class="px-3 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded text-xs font-semibold">
-                        Terapkan
-                    </button>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
-                <!-- Repo URL -->
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">URL Repository Git:</label>
-                    <input type="text" id="inputRepoUrl" value="https://github.com/Masmas99/Masmas99" 
-                           class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono text-slate-800 focus:outline-none focus:border-red-600">
-                </div>
-
-                <!-- Folder Name -->
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Nama Folder Proyek (/var/www/...):</label>
-                    <input type="text" id="inputFolderName" value="Masmas99" 
-                           class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono text-slate-800 focus:outline-none focus:border-red-600">
-                </div>
-
-                <!-- Domain -->
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Domain / Subdomain Proyek:</label>
-                    <input type="text" id="inputDomain" value="masmas.domainanda.com" 
-                           class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono text-slate-800 focus:outline-none focus:border-red-600">
-                </div>
-
-                <!-- PHP Version -->
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Versi PHP:</label>
-                    <select id="inputPhpVersion" class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono text-slate-800 focus:outline-none focus:border-red-600">
-                        <option value="8.4">PHP 8.4 (Terbaru)</option>
-                        <option value="8.3" selected>PHP 8.3 (Rekomendasi / Stable)</option>
-                        <option value="8.2">PHP 8.2 (LTS)</option>
-                        <option value="8.1">PHP 8.1</option>
-                        <option value="8.0">PHP 8.0</option>
-                        <option value="7.4">PHP 7.4 (Legacy)</option>
-                    </select>
-                </div>
-
-                <!-- DB Name -->
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Nama Database MySQL:</label>
-                    <input type="text" id="inputDbName" value="database" 
-                           class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono text-slate-800 focus:outline-none focus:border-red-600">
-                </div>
-
-                <!-- DB User -->
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">User Database MySQL:</label>
-                    <input type="text" id="inputDbUser" value="mashudiusername" 
-                           class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono text-slate-800 focus:outline-none focus:border-red-600">
-                </div>
-
-                <!-- DB Password -->
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Password Database MySQL:</label>
-                    <input type="text" id="inputDbPassword" value="PasswordKuat123#" 
-                           class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono text-slate-800 focus:outline-none focus:border-red-600">
-                </div>
-
-                <!-- APP_NAME -->
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Nama Aplikasi (.env):</label>
-                    <input type="text" id="inputAppName" value="Laravel" 
-                           class="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 font-mono text-slate-800 focus:outline-none focus:border-red-600">
-                </div>
-            </div>
-
-            <!-- Active Values Notice -->
-            <div class="mt-4 pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                <div>
-                    Parameter Aktif: 
-                    <span class="font-semibold text-slate-800 font-mono" id="labelFolder">Masmas99</span> | 
-                    <span class="font-semibold text-slate-800 font-mono" id="labelDomain">masmas.domainanda.com</span> | 
-                    <span class="font-semibold text-slate-800 font-mono" id="labelDb">database</span>
-                </div>
-                <div id="saveNotice" class="text-green-600 font-medium hidden">Parameter otomatis tersimpan!</div>
-            </div>
-        </div>
-
-        <div class="flex flex-col lg:flex-row gap-8 items-start">
-
-            <!-- SIDEBAR NAVIGATION -->
-            <aside class="w-full lg:w-64 shrink-0 lg:sticky lg:top-24 space-y-4 no-print">
-                <!-- Checklist Progress Widget -->
-                <div class="p-4 bg-slate-50 border border-slate-200 rounded-lg">
-                    <div class="flex items-center justify-between mb-1.5 text-xs">
-                        <span class="font-semibold text-slate-700 uppercase">Progres Setup</span>
-                        <span id="progressLabel" class="font-bold text-red-600">0 / 7 Selesai</span>
+            <div class="param-groups">
+                <fieldset>
+                    <legend>Proyek</legend>
+                    <div class="field" data-key="repo">
+                        <label for="f-repo">URL repository Git</label>
+                        <input class="input" id="f-repo" type="text" spellcheck="false" autocomplete="off">
+                        <p class="hint">HTTPS atau SSH. Repo privat butuh deploy key.</p>
+                        <div class="msgs" id="m-repo"></div>
                     </div>
-                    <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden mb-3">
-                        <div id="sideProgressBar" class="bg-red-600 h-2 transition-all duration-300" style="width: 0%"></div>
+                    <div class="field" data-key="folder">
+                        <label for="f-folder">Nama folder</label>
+                        <input class="input" id="f-folder" type="text" spellcheck="false" autocomplete="off">
+                        <div class="msgs" id="m-folder"></div>
                     </div>
-                    <button onclick="resetChecklist()" class="text-[11px] text-slate-500 hover:text-slate-800 underline block">
-                        Reset Checklist
-                    </button>
-                </div>
+                    <div class="field" data-key="domain">
+                        <label for="f-domain">Domain atau subdomain</label>
+                        <input class="input" id="f-domain" type="text" spellcheck="false" autocomplete="off" inputmode="url">
+                        <p class="hint">Tanpa <code>http://</code>. DNS-nya harus mengarah ke IP VPS.</p>
+                        <div class="msgs" id="m-domain"></div>
+                    </div>
+                    <div class="field" data-key="app">
+                        <label for="f-app">Nama aplikasi</label>
+                        <input class="input" id="f-app" type="text" autocomplete="off">
+                        <div class="msgs" id="m-app"></div>
+                    </div>
+                </fieldset>
 
-                <!-- Quick Search -->
-                <div>
-                    <input type="text" id="searchFilter" placeholder="Filter perintah / kata kunci..." 
-                           class="w-full bg-white border border-slate-300 rounded px-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-red-600">
-                </div>
+                <fieldset>
+                    <legend>Database MySQL</legend>
+                    <div class="field" data-key="db">
+                        <label for="f-db">Nama database</label>
+                        <input class="input" id="f-db" type="text" spellcheck="false" autocomplete="off">
+                        <div class="msgs" id="m-db"></div>
+                    </div>
+                    <div class="field" data-key="dbuser">
+                        <label for="f-dbuser">User database</label>
+                        <input class="input" id="f-dbuser" type="text" spellcheck="false" autocomplete="off">
+                        <div class="msgs" id="m-dbuser"></div>
+                    </div>
+                    <div class="field" data-key="dbpass">
+                        <label for="f-dbpass">Password database</label>
+                        <div class="input-row">
+                            <input class="input" id="f-dbpass" type="password" spellcheck="false" autocomplete="new-password">
+                            <button type="button" class="icon-btn" id="togglePass" aria-controls="f-dbpass" aria-pressed="false">Tampilkan</button>
+                            <button type="button" class="icon-btn" id="genPass" title="Buat password acak yang aman">Buat acak</button>
+                        </div>
+                        <div class="msgs" id="m-dbpass"></div>
+                    </div>
+                </fieldset>
 
-                <!-- Navigation Links -->
-                <nav class="space-y-1 text-xs">
-                    <div class="px-2 py-1 font-bold text-slate-400 uppercase tracking-wider text-[10px]">Langkah Utama</div>
-                    <a href="#langkah-1" id="nav-langkah-1" class="block px-2.5 py-1.5 rounded hover:bg-slate-100 text-slate-700 font-medium">1. Persiapan & Dependensi</a>
-                    <a href="#langkah-2" class="block px-2.5 py-1.5 rounded hover:bg-slate-100 text-slate-700 font-medium"><span class="step-num-nav" data-base="2">2</span>. Clone Repo & Build Aset</a>
-                    <a href="#langkah-3" class="block px-2.5 py-1.5 rounded hover:bg-slate-100 text-slate-700 font-medium"><span class="step-num-nav" data-base="3">3</span>. Konfigurasi Database MySQL</a>
-                    <a href="#langkah-4" class="block px-2.5 py-1.5 rounded hover:bg-slate-100 text-slate-700 font-medium"><span class="step-num-nav" data-base="4">4</span>. Setup .env & Migrasi</a>
-                    <a href="#langkah-5" class="block px-2.5 py-1.5 rounded hover:bg-slate-100 text-slate-700 font-medium"><span class="step-num-nav" data-base="5">5</span>. Permission & Optimasi Cache</a>
-                    <a href="#langkah-6" class="block px-2.5 py-1.5 rounded hover:bg-slate-100 text-slate-700 font-medium"><span class="step-num-nav" data-base="6">6</span>. Nginx Server Block</a>
-                    <a href="#langkah-7" class="block px-2.5 py-1.5 rounded hover:bg-slate-100 text-slate-700 font-medium"><span class="step-num-nav" data-base="7">7</span>. Pasang SSL HTTPS</a>
-                </nav>
+                <fieldset>
+                    <legend>Server</legend>
+                    <div class="field" data-key="v">
+                        <label for="f-v">Versi PHP</label>
+                        <select class="input" id="f-v">
+                            <option value="8.5">PHP 8.5 (terbaru)</option>
+                            <option value="8.4">PHP 8.4 (disarankan)</option>
+                            <option value="8.3">PHP 8.3</option>
+                            <option value="8.2">PHP 8.2</option>
+                            <option value="8.1">PHP 8.1 (sudah EOL)</option>
+                            <option value="7.4">PHP 7.4 (sudah EOL)</option>
+                        </select>
+                        <div class="msgs" id="m-v"></div>
+                    </div>
+                    <div class="field" data-key="node">
+                        <label for="f-node">Versi Node.js</label>
+                        <select class="input" id="f-node">
+                            <option value="24">Node.js 24 LTS (disarankan)</option>
+                            <option value="22">Node.js 22 LTS</option>
+                        </select>
+                        <div class="msgs" id="m-node"></div>
+                    </div>
+                    <div class="field" data-key="email">
+                        <label for="f-email">Email Let's Encrypt <span class="opt">(opsional)</span></label>
+                        <input class="input" id="f-email" type="email" spellcheck="false" autocomplete="email">
+                        <p class="hint">Untuk pemberitahuan sertifikat yang akan habis.</p>
+                        <div class="msgs" id="m-email"></div>
+                    </div>
+                </fieldset>
+            </div>
+            <p class="params-summary" id="paramsSummary" hidden></p>
+        </section>
+
+        <div class="layout">
+            <aside class="rail" aria-label="Navigasi langkah">
+                <div class="search">
+                    <label for="search" class="rail-title" style="display:block">Cari perintah</label>
+                    <input class="input" id="search" type="search" placeholder="nginx, migrate, chown..." autocomplete="off">
+                    <kbd aria-hidden="true" style="top: calc(50% + 13px)">/</kbd>
+                </div>
+                <p class="rail-title">Langkah</p>
+                <nav id="railNav"></nav>
             </aside>
 
-            <!-- MAIN CONTENT -->
-            <main class="flex-1 w-full min-w-0 space-y-10">
-
-                <!-- INTRO NOTICE (INITIAL MODE) -->
-                <div id="noticeInitial" class="p-4 bg-slate-50 border-l-4 border-red-600 rounded-r-lg">
-                    <h2 class="text-sm font-bold text-slate-900">Petunjuk Setup Awal VPS:</h2>
-                    <p class="text-xs text-slate-600 mt-1 leading-relaxed">
-                        Login ke server VPS Ubuntu Anda via SSH (<code class="bg-white border border-slate-300 px-1.5 py-0.5 rounded font-mono text-slate-800">ssh root@IP_VPS_ANDA</code>). Jalankan perintah-perintah berikut sesuai urutan dari langkah 1 hingga 7. Klik tombol <strong>Salin</strong> di setiap kotak perintah untuk menyalin kode langsung ke clipboard.
-                    </p>
-                </div>
-
-                <!-- MULTI-APP SAFETY NOTICE (ADD PROJECT MODE) -->
-                <div id="noticeMultiApp" class="hidden p-5 bg-emerald-50/70 border border-emerald-200 border-l-4 border-l-emerald-600 rounded-r-xl space-y-2">
-                    <div class="flex items-center gap-2">
-                        <span class="px-2 py-0.5 bg-emerald-600 text-white text-[10px] font-bold uppercase rounded">Mode Multi-Project Aktif</span>
-                        <h2 class="text-sm font-bold text-emerald-950">Aturan Aman Menambah Proyek Baru di VPS yang Sudah Berjalan</h2>
-                    </div>
-                    <p class="text-xs text-emerald-900 leading-relaxed">
-                        Karena Nginx, MySQL, dan PHP sudah terpasang, <strong>Langkah 1 otomatis dilewati</strong>. Pastikan 3 hal ini berbeda dari proyek yang sudah berjalan agar tidak terjadi bentrok:
-                    </p>
-                    <ul class="list-disc list-inside text-xs text-emerald-800 space-y-1 font-medium">
-                        <li><strong>Folder Proyek Unik:</strong> Gunakan nama folder baru di <code class="bg-white px-1 py-0.5 rounded border border-emerald-200">/var/www/nama_baru</code> (jangan menimpa folder proyek lama).</li>
-                        <li><strong>Database & User Terpisah:</strong> Buat database baru (misal <code class="bg-white px-1 py-0.5 rounded border border-emerald-200">db_proyek2</code>) agar tabel tidak tercampur.</li>
-                        <li><strong>Domain / Subdomain Berbeda:</strong> Nginx membedakan setiap proyek berdasarkan <code class="bg-white px-1 py-0.5 rounded border border-emerald-200">server_name</code>. Pastikan DNS domain/subdomain baru sudah diarahkan ke IP VPS ini.</li>
-                    </ul>
-                </div>
-
-                <!-- ========================================== -->
-                <!-- LANGKAH 1                                  -->
-                <!-- ========================================== -->
-                <section id="langkah-1" class="step-section border border-slate-200 rounded-xl p-6 bg-white shadow-sm scroll-mt-20">
-                    <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
-                        <div class="flex items-center gap-2.5">
-                            <span class="w-7 h-7 rounded bg-slate-900 text-white font-bold text-xs flex items-center justify-center">1</span>
-                            <h2 class="text-base font-bold text-slate-900">Persiapan Server & Instalasi Dependensi</h2>
-                        </div>
-                        <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer no-print">
-                            <input type="checkbox" data-step="1" onchange="toggleStepCheck(1)" class="rounded border-slate-300 text-red-600 focus:ring-0">
-                            <span>Selesai</span>
-                        </label>
-                    </div>
-
-                    <div class="space-y-5 text-xs">
-                        <!-- Substep A -->
-                        <div>
-                            <div class="font-semibold text-slate-800 mb-1">A. Perbarui Sistem & Paket Esensial:</div>
-                            <div class="code-box p-3 relative">
-                                <div class="flex justify-between items-center text-slate-400 text-[11px] mb-2 pb-1 border-b border-slate-800">
-                                    <span>terminal</span>
-                                    <button onclick="copySnippet('cmd-1a', this)" class="text-slate-300 hover:text-white font-semibold">Salin</button>
-                                </div>
-                                <pre><code id="cmd-1a">sudo apt update && sudo apt upgrade -y
-sudo apt install -y git curl unzip zip nginx mysql-server</code></pre>
-                            </div>
-                        </div>
-
-                        <!-- Substep B -->
-                        <div>
-                            <div class="font-semibold text-slate-800 mb-1">B. Tambahkan PPA Resmi PHP & Pasang PHP <span id="labelPhpVersionB">8.3</span>:</div>
-                            <div class="code-box p-3 relative">
-                                <div class="flex justify-between items-center text-slate-400 text-[11px] mb-2 pb-1 border-b border-slate-800">
-                                    <span>terminal</span>
-                                    <button onclick="copySnippet('cmd-1b', this)" class="text-slate-300 hover:text-white font-semibold">Salin</button>
-                                </div>
-                                <pre><code id="cmd-1b">sudo apt install -y software-properties-common
-sudo add-apt-repository -y ppa:ondrej/php
-sudo apt update
-
-sudo apt install -y php8.3 php8.3-cli php8.3-fpm php8.3-mysql php8.3-common \
-    php8.3-xml php8.3-curl php8.3-mbstring php8.3-zip php8.3-bcmath \
-    php8.3-intl php8.3-gd</code></pre>
-                            </div>
-                        </div>
-
-                        <!-- Substep C -->
-                        <div>
-                            <div class="font-semibold text-slate-800 mb-1">C. Tetapkan PHP <span id="labelPhpVersionC">8.3</span> sebagai Versi Default CLI:</div>
-                            <div class="code-box p-3 relative">
-                                <div class="flex justify-between items-center text-slate-400 text-[11px] mb-2 pb-1 border-b border-slate-800">
-                                    <span>terminal</span>
-                                    <button onclick="copySnippet('cmd-1c', this)" class="text-slate-300 hover:text-white font-semibold">Salin</button>
-                                </div>
-                                <pre><code id="cmd-1c">sudo update-alternatives --set php /usr/bin/php8.3
-php -v</code></pre>
-                            </div>
-                            <p class="text-slate-500 text-[11px] mt-1">Pastikan output menunjukkan PHP <span id="labelPhpVersionTip">8.3</span>.x agar tidak terjadi error version mismatch pada composer.</p>
-                        </div>
-
-                        <!-- Substep D -->
-                        <div>
-                            <div class="font-semibold text-slate-800 mb-1">D. Pasang Composer & Node.js (LTS v20):</div>
-                            <div class="code-box p-3 relative">
-                                <div class="flex justify-between items-center text-slate-400 text-[11px] mb-2 pb-1 border-b border-slate-800">
-                                    <span>terminal</span>
-                                    <button onclick="copySnippet('cmd-1d', this)" class="text-slate-300 hover:text-white font-semibold">Salin</button>
-                                </div>
-                                <pre><code id="cmd-1d"># Pasang Composer
-curl -sS https://getcomposer.org/installer | php
-sudo mv composer.phar /usr/local/bin/composer
-
-# Pasang Node.js LTS
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
-sudo apt install -y nodejs</code></pre>
-                            </div>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- ========================================== -->
-                <!-- LANGKAH 2                                  -->
-                <!-- ========================================== -->
-                <section id="langkah-2" class="step-section border border-slate-200 rounded-xl p-6 bg-white shadow-sm scroll-mt-20">
-                    <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
-                        <div class="flex items-center gap-2.5">
-                            <span class="step-badge w-7 h-7 rounded bg-slate-900 text-white font-bold text-xs flex items-center justify-center" data-base="2">2</span>
-                            <h2 class="text-base font-bold text-slate-900">Kloning Repository & Build Aset</h2>
-                        </div>
-                        <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer no-print">
-                            <input type="checkbox" data-step="2" onchange="toggleStepCheck(2)" class="rounded border-slate-300 text-red-600 focus:ring-0">
-                            <span>Selesai</span>
-                        </label>
-                    </div>
-
-                    <div class="space-y-5 text-xs">
-                        <!-- Substep A -->
-                        <div>
-                            <div class="font-semibold text-slate-800 mb-1">A. Clone Repository ke Direktori Web Server (Folder Terpisah):</div>
-                            <div class="code-box p-3 relative">
-                                <div class="flex justify-between items-center text-slate-400 text-[11px] mb-2 pb-1 border-b border-slate-800">
-                                    <span>terminal</span>
-                                    <button onclick="copySnippet('cmd-2a', this)" class="text-slate-300 hover:text-white font-semibold">Salin</button>
-                                </div>
-                                <pre><code id="cmd-2a">cd /var/www
-sudo git clone https://github.com/Masmas99/Masmas99
-cd /var/www/Masmas99</code></pre>
-                            </div>
-                            <p id="tipMultiFolder" class="hidden text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-2.5 py-1.5 text-[11px] mt-2">
-                                <strong>Info Multi-App:</strong> Anda bisa mengecek daftar folder proyek yang sudah ada terlebih dahulu dengan perintah <code class="font-mono bg-white px-1 rounded">ls -la /var/www</code> agar tidak ada nama folder yang kembar.
-                            </p>
-                        </div>
-
-                        <!-- Substep B -->
-                        <div>
-                            <div class="font-semibold text-slate-800 mb-1">B. Install Dependensi PHP & Compile Frontend:</div>
-                            <div class="code-box p-3 relative">
-                                <div class="flex justify-between items-center text-slate-400 text-[11px] mb-2 pb-1 border-b border-slate-800">
-                                    <span>terminal</span>
-                                    <button onclick="copySnippet('cmd-2b', this)" class="text-slate-300 hover:text-white font-semibold">Salin</button>
-                                </div>
-                                <pre><code id="cmd-2b">composer install --optimize-autoloader --no-dev
-npm install
-npm run build</code></pre>
-                            </div>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- ========================================== -->
-                <!-- LANGKAH 3                                  -->
-                <!-- ========================================== -->
-                <section id="langkah-3" class="step-section border border-slate-200 rounded-xl p-6 bg-white shadow-sm scroll-mt-20">
-                    <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
-                        <div class="flex items-center gap-2.5">
-                            <span class="step-badge w-7 h-7 rounded bg-slate-900 text-white font-bold text-xs flex items-center justify-center" data-base="3">3</span>
-                            <h2 class="text-base font-bold text-slate-900">Konfigurasi Database (MySQL)</h2>
-                        </div>
-                        <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer no-print">
-                            <input type="checkbox" data-step="3" onchange="toggleStepCheck(3)" class="rounded border-slate-300 text-red-600 focus:ring-0">
-                            <span>Selesai</span>
-                        </label>
-                    </div>
-
-                    <div class="space-y-5 text-xs">
-                        <p class="text-slate-600">
-                            <strong>Isolasi Database:</strong> Buat database dan user MySQL baru khusus untuk proyek ini agar terpisah dari proyek lainnya dan mencegah konflik tabel saat migrasi.
-                        </p>
-
-                        <!-- Substep A -->
-                        <div>
-                            <div class="font-semibold text-slate-800 mb-1">A. Masuk ke MySQL Prompt:</div>
-                            <div class="code-box p-3 relative">
-                                <div class="flex justify-between items-center text-slate-400 text-[11px] mb-2 pb-1 border-b border-slate-800">
-                                    <span>terminal</span>
-                                    <button onclick="copySnippet('cmd-3a', this)" class="text-slate-300 hover:text-white font-semibold">Salin</button>
-                                </div>
-                                <pre><code id="cmd-3a">sudo mysql</code></pre>
-                            </div>
-                        </div>
-
-                        <!-- Substep B -->
-                        <div>
-                            <div class="font-semibold text-slate-800 mb-1">B. Eksekusi Perintah SQL Berikut:</div>
-                            <div class="code-box p-3 relative">
-                                <div class="flex justify-between items-center text-slate-400 text-[11px] mb-2 pb-1 border-b border-slate-800">
-                                    <span>mysql console</span>
-                                    <button onclick="copySnippet('cmd-3b', this)" class="text-slate-300 hover:text-white font-semibold">Salin</button>
-                                </div>
-                                <pre><code id="cmd-3b">CREATE DATABASE IF NOT EXISTS `database`;
-CREATE USER IF NOT EXISTS 'mashudiusername'@'localhost' IDENTIFIED BY 'PasswordKuat123#';
-CREATE USER IF NOT EXISTS 'mashudiusername'@'127.0.0.1' IDENTIFIED BY 'PasswordKuat123#';
-GRANT ALL PRIVILEGES ON `database`.* TO 'mashudiusername'@'localhost';
-GRANT ALL PRIVILEGES ON `database`.* TO 'mashudiusername'@'127.0.0.1';
-FLUSH PRIVILEGES;
-EXIT;</code></pre>
-                            </div>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- ========================================== -->
-                <!-- LANGKAH 4                                  -->
-                <!-- ========================================== -->
-                <section id="langkah-4" class="step-section border border-slate-200 rounded-xl p-6 bg-white shadow-sm scroll-mt-20">
-                    <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
-                        <div class="flex items-center gap-2.5">
-                            <span class="step-badge w-7 h-7 rounded bg-slate-900 text-white font-bold text-xs flex items-center justify-center" data-base="4">4</span>
-                            <h2 class="text-base font-bold text-slate-900">Setup Environment (.env) & Migrasi Database</h2>
-                        </div>
-                        <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer no-print">
-                            <input type="checkbox" data-step="4" onchange="toggleStepCheck(4)" class="rounded border-slate-300 text-red-600 focus:ring-0">
-                            <span>Selesai</span>
-                        </label>
-                    </div>
-
-                    <div class="space-y-5 text-xs">
-                        <!-- Substep A -->
-                        <div>
-                            <div class="font-semibold text-slate-800 mb-1">A. Buat File .env dan Application Key Baru:</div>
-                            <div class="code-box p-3 relative">
-                                <div class="flex justify-between items-center text-slate-400 text-[11px] mb-2 pb-1 border-b border-slate-800">
-                                    <span>terminal</span>
-                                    <button onclick="copySnippet('cmd-4a', this)" class="text-slate-300 hover:text-white font-semibold">Salin</button>
-                                </div>
-                                <pre><code id="cmd-4a">cp .env.example .env
-php artisan key:generate</code></pre>
-                            </div>
-                        </div>
-
-                        <!-- Substep B -->
-                        <div>
-                            <div class="font-semibold text-slate-800 mb-1">B. Edit File .env:</div>
-                            <div class="code-box p-3 relative mb-3">
-                                <div class="flex justify-between items-center text-slate-400 text-[11px] mb-2 pb-1 border-b border-slate-800">
-                                    <span>terminal</span>
-                                    <button onclick="copySnippet('cmd-nano-env', this)" class="text-slate-300 hover:text-white font-semibold">Salin</button>
-                                </div>
-                                <pre><code id="cmd-nano-env">nano .env</code></pre>
-                            </div>
-
-                            <div class="font-semibold text-slate-800 mb-1">Sesuaikan parameter konfigurasi berikut:</div>
-                            <div class="code-box p-3 relative">
-                                <div class="flex justify-between items-center text-slate-400 text-[11px] mb-2 pb-1 border-b border-slate-800">
-                                    <span>.env</span>
-                                    <button onclick="copySnippet('cmd-4b', this)" class="text-slate-300 hover:text-white font-semibold">Salin Konfigurasi</button>
-                                </div>
-                                <pre><code id="cmd-4b">APP_NAME=Laravel
-APP_ENV=production
-APP_KEY="base64:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-APP_DEBUG=false
-APP_URL=http://masmas.domainanda.com
-
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=database
-DB_USERNAME=mashudiusername
-DB_PASSWORD="PasswordKuat123#"</code></pre>
-                            </div>
-                            <p class="text-slate-500 text-[11px] mt-1.5">Simpan di Nano: tekan <kbd class="bg-slate-100 border border-slate-300 px-1 py-0.5 rounded font-mono text-slate-800">Ctrl + O</kbd> lalu <kbd class="bg-slate-100 border border-slate-300 px-1 py-0.5 rounded font-mono text-slate-800">Enter</kbd>, kemudian keluar dengan <kbd class="bg-slate-100 border border-slate-300 px-1 py-0.5 rounded font-mono text-slate-800">Ctrl + X</kbd>.</p>
-                        </div>
-
-                        <!-- Substep C -->
-                        <div>
-                            <div class="font-semibold text-slate-800 mb-1">C. Bersihkan Cache Config & Jalankan Migrasi:</div>
-                            <div class="code-box p-3 relative">
-                                <div class="flex justify-between items-center text-slate-400 text-[11px] mb-2 pb-1 border-b border-slate-800">
-                                    <span>terminal</span>
-                                    <button onclick="copySnippet('cmd-4c', this)" class="text-slate-300 hover:text-white font-semibold">Salin</button>
-                                </div>
-                                <pre><code id="cmd-4c">php artisan config:clear
-php artisan migrate --force
-php artisan storage:link</code></pre>
-                            </div>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- ========================================== -->
-                <!-- LANGKAH 5                                  -->
-                <!-- ========================================== -->
-                <section id="langkah-5" class="step-section border border-slate-200 rounded-xl p-6 bg-white shadow-sm scroll-mt-20">
-                    <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
-                        <div class="flex items-center gap-2.5">
-                            <span class="step-badge w-7 h-7 rounded bg-slate-900 text-white font-bold text-xs flex items-center justify-center" data-base="5">5</span>
-                            <h2 class="text-base font-bold text-slate-900">Pengaturan Permission Direktori & Optimasi Cache</h2>
-                        </div>
-                        <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer no-print">
-                            <input type="checkbox" data-step="5" onchange="toggleStepCheck(5)" class="rounded border-slate-300 text-red-600 focus:ring-0">
-                            <span>Selesai</span>
-                        </label>
-                    </div>
-
-                    <div class="space-y-5 text-xs">
-                        <!-- Substep A -->
-                        <div>
-                            <div class="font-semibold text-slate-800 mb-1">A. Atur Kepemilikan dan Izin Tulis Hanya untuk Folder Proyek Ini:</div>
-                            <div class="code-box p-3 relative">
-                                <div class="flex justify-between items-center text-slate-400 text-[11px] mb-2 pb-1 border-b border-slate-800">
-                                    <span>terminal</span>
-                                    <button onclick="copySnippet('cmd-5a', this)" class="text-slate-300 hover:text-white font-semibold">Salin</button>
-                                </div>
-                                <pre><code id="cmd-5a">sudo chown -R www-data:www-data /var/www/Masmas99
-sudo chmod -R 775 /var/www/Masmas99/storage /var/www/Masmas99/bootstrap/cache</code></pre>
-                            </div>
-                        </div>
-
-                        <!-- Substep B -->
-                        <div>
-                            <div class="font-semibold text-slate-800 mb-1">B. Jalankan Cache Produksi:</div>
-                            <div class="code-box p-3 relative">
-                                <div class="flex justify-between items-center text-slate-400 text-[11px] mb-2 pb-1 border-b border-slate-800">
-                                    <span>terminal</span>
-                                    <button onclick="copySnippet('cmd-5b', this)" class="text-slate-300 hover:text-white font-semibold">Salin</button>
-                                </div>
-                                <pre><code id="cmd-5b">php artisan config:cache
-php artisan route:cache
-php artisan view:cache</code></pre>
-                            </div>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- ========================================== -->
-                <!-- LANGKAH 6                                  -->
-                <!-- ========================================== -->
-                <section id="langkah-6" class="step-section border border-slate-200 rounded-xl p-6 bg-white shadow-sm scroll-mt-20">
-                    <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
-                        <div class="flex items-center gap-2.5">
-                            <span class="step-badge w-7 h-7 rounded bg-slate-900 text-white font-bold text-xs flex items-center justify-center" data-base="6">6</span>
-                            <h2 class="text-base font-bold text-slate-900">Konfigurasi Nginx Server Block (Virtual Host)</h2>
-                        </div>
-                        <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer no-print">
-                            <input type="checkbox" data-step="6" onchange="toggleStepCheck(6)" class="rounded border-slate-300 text-red-600 focus:ring-0">
-                            <span>Selesai</span>
-                        </label>
-                    </div>
-
-                    <div class="space-y-5 text-xs">
-                        <!-- Multi-App Warning -->
-                        <div id="nginxMultiWarning" class="hidden p-3 bg-amber-50 border border-amber-200 rounded text-amber-900 leading-relaxed">
-                            <strong>Perhatian Multi-App:</strong> Konfigurasi di bawah ini <strong>tidak menggunakan</strong> parameter <code class="font-mono bg-white px-1 rounded">default_server</code> agar tidak bentrok dengan proyek lama. Nginx akan otomatis merutekan pengunjung ke proyek ini berdasarkan kecocokan <code class="font-mono bg-white px-1 rounded">server_name</code>.
-                        </div>
-
-                        <!-- Substep A -->
-                        <div>
-                            <div class="font-semibold text-slate-800 mb-1">A. Buat File Virtual Host Baru:</div>
-                            <div class="code-box p-3 relative">
-                                <div class="flex justify-between items-center text-slate-400 text-[11px] mb-2 pb-1 border-b border-slate-800">
-                                    <span>terminal</span>
-                                    <button onclick="copySnippet('cmd-6a', this)" class="text-slate-300 hover:text-white font-semibold">Salin</button>
-                                </div>
-                                <pre><code id="cmd-6a">sudo nano /etc/nginx/sites-available/Masmas99</code></pre>
-                            </div>
-                        </div>
-
-                        <!-- Substep B -->
-                        <div>
-                            <div class="font-semibold text-slate-800 mb-1">B. Isi dengan Konfigurasi Nginx Berikut:</div>
-                            <div class="code-box p-3 relative">
-                                <div class="flex justify-between items-center text-slate-400 text-[11px] mb-2 pb-1 border-b border-slate-800">
-                                    <span id="nginxFileTitle">/etc/nginx/sites-available/Masmas99</span>
-                                    <button onclick="copySnippet('cmd-6b', this)" class="text-slate-300 hover:text-white font-semibold">Salin</button>
-                                </div>
-                                <pre><code id="cmd-6b">server {
-    listen 80 default_server;
-    listen [::]:80 default_server;
-    server_name masmas.domainanda.com;
-    root /var/www/Masmas99/public;
-
-    add_header X-Frame-Options "SAMEORIGIN";
-    add_header X-Content-Type-Options "nosniff";
-
-    index index.php index.html;
-
-    charset utf-8;
-
-    location / {
-        try_files $uri $uri/ /index.php?$query_string;
-    }
-
-    location = /favicon.ico { access_log off; log_not_found off; }
-    location = /robots.txt  { access_log off; log_not_found off; }
-
-    error_page 404 /index.php;
-
-    location ~ \.php$ {
-        fastcgi_pass unix:/var/run/php/php8.3-fpm.sock;
-        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
-        include fastcgi_params;
-    }
-
-    location ~ /\.(?!well-known).* {
-        deny all;
-    }
-}</code></pre>
-                            </div>
-                        </div>
-
-                        <!-- Substep C -->
-                        <div>
-                            <div class="font-semibold text-slate-800 mb-1">C. Aktifkan Site & Reload Web Server (Zero-Downtime):</div>
-                            <div class="code-box p-3 relative">
-                                <div class="flex justify-between items-center text-slate-400 text-[11px] mb-2 pb-1 border-b border-slate-800">
-                                    <span>terminal</span>
-                                    <button onclick="copySnippet('cmd-6c', this)" class="text-slate-300 hover:text-white font-semibold">Salin</button>
-                                </div>
-                                <pre><code id="cmd-6c">sudo rm -f /etc/nginx/sites-enabled/default
-sudo ln -sf /etc/nginx/sites-available/Masmas99 /etc/nginx/sites-enabled/
-sudo nginx -t
-sudo systemctl restart php8.3-fpm
-sudo systemctl reload nginx</code></pre>
-                            </div>
-                            <p id="nginxReloadNote" class="hidden text-slate-500 text-[11px] mt-1.5">
-                                Menggunakan <code class="font-mono bg-slate-100 px-1 rounded">reload</code> (bukan <code class="font-mono bg-slate-100 px-1 rounded">restart</code>) memastikan koneksi pengunjung yang sedang mengakses proyek lain di server ini tidak terputus.
-                            </p>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- ========================================== -->
-                <!-- LANGKAH 7                                  -->
-                <!-- ========================================== -->
-                <section id="langkah-7" class="step-section border border-slate-200 rounded-xl p-6 bg-white shadow-sm scroll-mt-20">
-                    <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
-                        <div class="flex items-center gap-2.5">
-                            <span class="step-badge w-7 h-7 rounded bg-slate-900 text-white font-bold text-xs flex items-center justify-center" data-base="7">7</span>
-                            <h2 class="text-base font-bold text-slate-900">Pasang SSL HTTPS (Certbot Let's Encrypt)</h2>
-                        </div>
-                        <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer no-print">
-                            <input type="checkbox" data-step="7" onchange="toggleStepCheck(7)" class="rounded border-slate-300 text-red-600 focus:ring-0">
-                            <span>Selesai</span>
-                        </label>
-                    </div>
-
-                    <div class="space-y-5 text-xs">
-                        <div class="p-3 bg-red-50 border border-red-200 rounded text-red-800 leading-relaxed">
-                            <strong>Wajib untuk Akses Kamera / GPS & Keamanan:</strong> Browser memblokir API perangkat keras (Kamera/Webcam & Geolocation) jika diakses lewat HTTP biasa. Pastikan DNS A Record domain/subdomain baru sudah mengarah ke IP VPS sebelum menjalankan perintah di bawah:
-                        </div>
-
-                        <!-- Substep A (Hidden on Add Mode if Certbot already installed, or kept concise) -->
-                        <div id="certbotInstallBlock">
-                            <div class="font-semibold text-slate-800 mb-1">A. Install Certbot Nginx:</div>
-                            <div class="code-box p-3 relative">
-                                <div class="flex justify-between items-center text-slate-400 text-[11px] mb-2 pb-1 border-b border-slate-800">
-                                    <span>terminal</span>
-                                    <button onclick="copySnippet('cmd-7a', this)" class="text-slate-300 hover:text-white font-semibold">Salin</button>
-                                </div>
-                                <pre><code id="cmd-7a">sudo apt install -y certbot python3-certbot-nginx</code></pre>
-                            </div>
-                        </div>
-
-                        <!-- Substep B -->
-                        <div>
-                            <div class="font-semibold text-slate-800 mb-1"><span id="labelCertbotStepB">B.</span> Daftarkan Sertifikat SSL Khusus Domain Baru:</div>
-                            <div class="code-box p-3 relative">
-                                <div class="flex justify-between items-center text-slate-400 text-[11px] mb-2 pb-1 border-b border-slate-800">
-                                    <span>terminal</span>
-                                    <button onclick="copySnippet('cmd-7b', this)" class="text-slate-300 hover:text-white font-semibold">Salin</button>
-                                </div>
-                                <pre><code id="cmd-7b">sudo certbot --nginx -d masmas.domainanda.com</code></pre>
-                            </div>
-                        </div>
-
-                        <!-- Substep C -->
-                        <div>
-                            <div class="font-semibold text-slate-800 mb-1"><span id="labelCertbotStepC">C.</span> Sesuaikan APP_URL di .env:</div>
-                            <div class="code-box p-3 relative">
-                                <div class="flex justify-between items-center text-slate-400 text-[11px] mb-2 pb-1 border-b border-slate-800">
-                                    <span>terminal</span>
-                                    <button onclick="copySnippet('cmd-7c', this)" class="text-slate-300 hover:text-white font-semibold">Salin</button>
-                                </div>
-                                <pre><code id="cmd-7c"># Buka nano .env dan ubah menjadi HTTPS:
-# APP_URL=https://masmas.domainanda.com
-
-# Kemudian refresh cache konfigurasi:
-php artisan config:cache</code></pre>
-                            </div>
-                        </div>
-                    </div>
-                </section>
-
+            <main id="main">
+                <p class="search-status" id="searchStatus" hidden aria-live="polite"></p>
+                <div id="steps"></div>
             </main>
         </div>
     </div>
 
-    <!-- Toast Notification -->
-    <div id="toast" class="fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs px-4 py-2.5 rounded shadow-lg translate-y-16 opacity-0 transition-all duration-200">
-        Perintah berhasil disalin!
-    </div>
+    <footer>
+        <div class="wrap">
+            Panduan ini ditulis untuk Ubuntu 22.04 dan 24.04 LTS. Data proyek hanya disimpan di browser Anda dan tidak dikirim ke mana pun.
+        </div>
+    </footer>
 
-    <!-- JAVASCRIPT LOGIC -->
+    <dialog id="scriptDialog" aria-labelledby="scriptTitle">
+        <div class="dlg-head">
+            <h2 id="scriptTitle">Skrip deploy otomatis</h2>
+            <button type="button" class="close-x" id="closeScript" aria-label="Tutup">&times;</button>
+        </div>
+        <div class="dlg-body">
+            <div id="scriptWarn"></div>
+            <p class="note" style="margin-top:0" id="scriptIntro"></p>
+            <div class="code">
+                <div class="code-bar"><span id="scriptName">deploy.sh</span><button type="button" class="copy" id="copyScript">Salin</button></div>
+                <pre><code id="scriptCode"></code></pre>
+            </div>
+            <div class="dlg-actions">
+                <button type="button" class="btn primary" id="downloadScript">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>
+                    Unduh skrip
+                </button>
+            </div>
+            <div class="sub">
+                <h3>Cara menjalankan</h3>
+                <div class="code">
+                    <div class="code-bar"><span>komputer Anda, lalu VPS</span><button type="button" class="copy" data-copy>Salin</button></div>
+                    <pre><code id="scriptRun"></code></pre>
+                </div>
+            </div>
+        </div>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <noscript>
+        <p style="text-align:center;padding:20px">Aktifkan JavaScript untuk memakai generator perintah di halaman ini.</p>
+    </noscript>
+
     <script>
-        const config = {
-            mode: 'initial', // 'initial' | 'add'
-            repoUrl: 'https://github.com/Masmas99/Masmas99',
-            folderName: 'Masmas99',
+    (function () {
+        'use strict';
+
+        /* ================= State ================= */
+        const DEFAULTS = {
+            repo: 'https://github.com/Masmas99/Masmas99',
+            folder: 'Masmas99',
             domain: 'masmas.domainanda.com',
-            dbName: 'database',
-            dbUser: 'mashudiusername',
-            dbPassword: 'PasswordKuat123#',
-            phpVersion: '8.3',
-            appName: 'Laravel'
+            app: 'Laravel',
+            db: 'database',
+            dbuser: 'mashudiusername',
+            dbpass: 'PasswordKuat123#',
+            v: '8.4',
+            node: '24',
+            email: ''
+        };
+        const KEYS = Object.keys(DEFAULTS);
+        const LABEL = {
+            repo: 'URL repository', folder: 'nama folder', domain: 'domain', app: 'nama aplikasi',
+            db: 'nama database', dbuser: 'user database', dbpass: 'password database',
+            v: 'versi PHP', node: 'versi Node.js', email: 'email'
+        };
+        const STORE = 'deploy_laravel_v7';
+        const STORE_DONE = 'deploy_laravel_done_v7';
+
+        const state = {
+            mode: 'initial',
+            inputs: Object.assign({}, DEFAULTS),
+            done: new Set(),
+            open: new Set(),
+            p: null,
+            query: ''
         };
 
-        function getRepoNameFromUrl(url) {
-            try {
-                const parts = (url || '').split('/').filter(Boolean);
-                const last = parts[parts.length - 1] || 'Masmas99';
-                return last.replace(/\.git$/i, '').trim();
-            } catch(e) {
-                return 'Masmas99';
+        const $ = (s, r) => (r || document).querySelector(s);
+        const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+        const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const fill = (tpl, p) => tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => (p[k] != null ? p[k] : ''));
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        function repoName(url) {
+            const name = String(url || '').trim().replace(/\/+$/, '').split(/[\/:]/).pop() || '';
+            return name.replace(/\.git$/i, '') || 'laravel-app';
+        }
+        function cleanDomain(s) {
+            return String(s || '').trim().toLowerCase()
+                .replace(/^[a-z][a-z0-9+.-]*:\/\//, '')
+                .split(/[\/?#]/)[0]
+                .replace(/:\d+$/, '')
+                .replace(/\.$/, '');
+        }
+
+        function computeParams() {
+            const i = state.inputs;
+            const repo = i.repo.trim() || DEFAULTS.repo;
+            return {
+                mode: state.mode,
+                repo: repo,
+                folder: i.folder.trim() || repoName(repo),
+                domain: cleanDomain(i.domain) || DEFAULTS.domain,
+                app: i.app.trim() || 'Laravel',
+                db: i.db.trim() || DEFAULTS.db,
+                dbuser: i.dbuser.trim() || DEFAULTS.dbuser,
+                dbpass: i.dbpass.trim() || DEFAULTS.dbpass,
+                v: i.v || DEFAULTS.v,
+                node: i.node || DEFAULTS.node,
+                email: i.email.trim()
+            };
+        }
+
+        /* ================= Templates ================= */
+        const isAdd = p => p.mode === 'add';
+        // In multi-project mode the server's default `php` may be another version,
+        // so call the selected binary explicitly.
+        const PHP = p => (isAdd(p) ? 'php{{v}}' : 'php');
+        const COMPOSER = p => (isAdd(p) ? 'php{{v}} /usr/local/bin/composer' : 'composer');
+
+        function phpPkgs(p) {
+            let s = 'php{{v}} php{{v}}-cli php{{v}}-fpm php{{v}}-mysql php{{v}}-common \\\n' +
+                    '    php{{v}}-xml php{{v}}-curl php{{v}}-mbstring php{{v}}-zip php{{v}}-bcmath \\\n' +
+                    '    php{{v}}-intl php{{v}}-gd';
+            if (p.v === '7.4') s += ' php{{v}}-json';
+            return s;
+        }
+
+        function sqlTpl(withExit) {
+            const lines = [
+                "CREATE DATABASE IF NOT EXISTS `{{db}}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;",
+                "CREATE USER IF NOT EXISTS '{{dbuser}}'@'localhost' IDENTIFIED BY '{{dbpass}}';",
+                "CREATE USER IF NOT EXISTS '{{dbuser}}'@'127.0.0.1' IDENTIFIED BY '{{dbpass}}';",
+                "GRANT ALL PRIVILEGES ON `{{db}}`.* TO '{{dbuser}}'@'localhost';",
+                "GRANT ALL PRIVILEGES ON `{{db}}`.* TO '{{dbuser}}'@'127.0.0.1';",
+                "FLUSH PRIVILEGES;"
+            ];
+            if (withExit) lines.push('EXIT;');
+            return lines.join('\n');
+        }
+
+        function nginxTpl(p) {
+            const listen = isAdd(p)
+                ? ['    listen 80;', '    listen [::]:80;']
+                : ['    listen 80 default_server;', '    listen [::]:80 default_server;'];
+            return [
+                'server {',
+                ...listen,
+                '    server_name {{domain}};',
+                '    root /var/www/{{folder}}/public;',
+                '',
+                '    add_header X-Frame-Options "SAMEORIGIN";',
+                '    add_header X-Content-Type-Options "nosniff";',
+                '',
+                '    index index.php;',
+                '    charset utf-8;',
+                '    client_max_body_size 20M;',
+                '',
+                '    location / {',
+                '        try_files $uri $uri/ /index.php?$query_string;',
+                '    }',
+                '',
+                '    location = /favicon.ico { access_log off; log_not_found off; }',
+                '    location = /robots.txt  { access_log off; log_not_found off; }',
+                '',
+                '    error_page 404 /index.php;',
+                '',
+                '    location ~ ^/index\\.php(/|$) {',
+                '        fastcgi_pass unix:/var/run/php/php{{v}}-fpm.sock;',
+                '        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;',
+                '        include fastcgi_params;',
+                '        fastcgi_hide_header X-Powered-By;',
+                '    }',
+                '',
+                '    location ~ /\\.(?!well-known).* {',
+                '        deny all;',
+                '    }',
+                '}'
+            ].join('\n');
+        }
+
+        function envTpl() {
+            return [
+                'APP_NAME="{{app}}"',
+                'APP_ENV=production',
+                'APP_DEBUG=false',
+                'APP_URL=http://{{domain}}',
+                '',
+                'DB_CONNECTION=mysql',
+                'DB_HOST=127.0.0.1',
+                'DB_PORT=3306',
+                'DB_DATABASE={{db}}',
+                'DB_USERNAME={{dbuser}}',
+                'DB_PASSWORD="{{dbpass}}"'
+            ].join('\n');
+        }
+
+        /* ================= Steps ================= */
+        // Each step's subs(p) must return the same number of items for a given mode,
+        // so code blocks can be refreshed in place when parameters change.
+        const STEPS = [
+            {
+                id: 'prep', modes: ['initial'],
+                title: 'Siapkan server',
+                summary: 'Pasang Nginx, MySQL, PHP, Composer, Node.js, lalu nyalakan firewall.',
+                subs: p => [
+                    {
+                        title: 'Perbarui sistem dan pasang paket dasar',
+                        code: 'sudo apt update && sudo apt upgrade -y\nsudo apt install -y git curl unzip zip nginx mysql-server'
+                    },
+                    {
+                        title: 'Tambahkan PPA PHP dan pasang PHP ' + p.v,
+                        code: 'sudo apt install -y software-properties-common\nsudo add-apt-repository -y ppa:ondrej/php\nsudo apt update\n\nsudo apt install -y ' + phpPkgs(p)
+                    },
+                    {
+                        title: 'Jadikan PHP ' + p.v + ' versi default di terminal',
+                        code: 'sudo update-alternatives --set php /usr/bin/php{{v}}\nphp -v',
+                        note: 'Pastikan hasilnya PHP ' + esc(p.v) + '.x. Kalau berbeda, Composer bisa menolak memasang paket.'
+                    },
+                    {
+                        title: 'Pasang Composer dan Node.js',
+                        code: '# Composer\ncurl -sS https://getcomposer.org/installer | php\nsudo mv composer.phar /usr/local/bin/composer\ncomposer --version\n\n# Node.js {{node}} LTS\ncurl -fsSL https://deb.nodesource.com/setup_{{node}}.x | sudo -E bash -\nsudo apt install -y nodejs\nnode -v'
+                    },
+                    {
+                        title: 'Nyalakan firewall',
+                        callout: { type: 'warn', html: 'Izinkan <code>OpenSSH</code> sebelum <code>ufw enable</code> supaya koneksi SSH Anda tidak terputus. Kalau penyedia VPS punya firewall sendiri (security group), buka juga port 80 dan 443 di sana.' },
+                        code: "sudo ufw allow OpenSSH\nsudo ufw allow 'Nginx Full'\nsudo ufw --force enable\nsudo ufw status"
+                    }
+                ]
+            },
+            {
+                id: 'clone',
+                title: 'Clone repo dan build aset',
+                summary: 'Ambil kode dari Git, pasang dependensi PHP, lalu build frontend.',
+                subs: p => {
+                    const s = [];
+                    if (isAdd(p)) {
+                        s.push({
+                            title: 'Cek kondisi server',
+                            code: 'ls /var/www\nls /etc/nginx/sites-enabled\nls /etc/php',
+                            note: 'Pastikan folder <code>' + esc(p.folder) + '</code> dan domain baru belum dipakai proyek lain. <code>ls /etc/php</code> menampilkan versi PHP yang sudah terpasang.'
+                        });
+                        s.push({
+                            title: 'Pasang PHP ' + p.v + ' kalau belum ada',
+                            code: '# Lewati jika {{v}} sudah muncul di /etc/php\nsudo add-apt-repository -y ppa:ondrej/php\nsudo apt update\nsudo apt install -y ' + phpPkgs(p),
+                            note: 'Beberapa versi PHP bisa berjalan bersamaan. Setiap proyek memakai socket PHP-FPM sesuai versinya, jadi proyek lama tidak terpengaruh.'
+                        });
+                    }
+                    s.push({
+                        title: 'Clone repository ke /var/www',
+                        code: 'cd /var/www\nsudo git clone {{repo}} {{folder}}\ncd /var/www/{{folder}}',
+                        note: 'Untuk repo privat, pakai URL SSH (<code>git@github.com:user/repo.git</code>) dan daftarkan SSH key server sebagai deploy key di GitHub.'
+                    });
+                    s.push({
+                        title: 'Pasang dependensi PHP dan build frontend',
+                        code: COMPOSER(p) + ' install --no-dev --optimize-autoloader\nnpm install\nnpm run build',
+                        note: 'Saat dijalankan sebagai root, Composer bertanya <em>Continue as root/super user?</em> Tekan <kbd>Enter</kbd> untuk lanjut.' +
+                              (isAdd(p) ? ' Composer dipanggil lewat <code>php' + esc(p.v) + '</code> supaya tidak tertukar dengan versi PHP default server.' : '')
+                    });
+                    return s;
+                }
+            },
+            {
+                id: 'db',
+                title: 'Buat database MySQL',
+                summary: 'Database dan user khusus, terpisah dari proyek lain.',
+                subs: () => [
+                    { title: 'Masuk ke MySQL', code: 'sudo mysql' },
+                    {
+                        title: 'Jalankan perintah SQL ini',
+                        label: 'mysql>', lang: 'sql',
+                        code: sqlTpl(true),
+                        note: 'Kalau user dengan nama yang sama sudah ada, <code>IF NOT EXISTS</code> tidak mengubah password-nya. Pakai nama user baru untuk setiap proyek.'
+                    }
+                ]
+            },
+            {
+                id: 'env',
+                title: 'Atur .env dan migrasi database',
+                summary: 'Buat file konfigurasi produksi, lalu buat tabel database.',
+                subs: p => [
+                    {
+                        title: 'Buat file .env dan application key',
+                        code: 'cd /var/www/{{folder}}\ncp .env.example .env\n' + PHP(p) + ' artisan key:generate'
+                    },
+                    { title: 'Buka .env', code: 'nano .env' },
+                    {
+                        title: 'Ubah nilai berikut',
+                        label: '.env',
+                        callout: { type: 'warn', html: 'Jangan ubah baris <code>APP_KEY</code>. Nilainya sudah diisi oleh <code>key:generate</code>. Di Laravel 11 ke atas, baris <code>DB_HOST</code> sampai <code>DB_PASSWORD</code> diawali tanda <code>#</code>. Hapus tanda itu.' },
+                        code: envTpl(),
+                        note: 'Simpan di nano: <kbd>Ctrl</kbd>+<kbd>O</kbd>, <kbd>Enter</kbd>, lalu keluar dengan <kbd>Ctrl</kbd>+<kbd>X</kbd>.'
+                    },
+                    {
+                        title: 'Jalankan migrasi',
+                        code: PHP(p) + ' artisan config:clear\n' + PHP(p) + ' artisan migrate --force\n' + PHP(p) + ' artisan storage:link'
+                    }
+                ]
+            },
+            {
+                id: 'perm',
+                title: 'Cache produksi dan izin folder',
+                summary: 'Cache dibuat lebih dulu, baru izin folder diatur.',
+                subs: p => [
+                    {
+                        title: 'Buat cache produksi',
+                        code: 'cd /var/www/{{folder}}\n' + PHP(p) + ' artisan config:cache\n' + PHP(p) + ' artisan route:cache\n' + PHP(p) + ' artisan view:cache'
+                    },
+                    {
+                        title: 'Beri izin tulis untuk web server',
+                        callout: { type: 'info', html: 'Urutan ini penting. Perintah <code>artisan</code> yang dijalankan sebagai root membuat file milik root di <code>storage</code>. Kalau izin diatur sebelum cache dibuat, aplikasi bisa error 500 karena tidak bisa menulis log. Kode proyek tetap milik root, jadi <code>git pull</code> nanti tidak memicu error <em>dubious ownership</em>.' },
+                        code: 'sudo chown -R www-data:www-data /var/www/{{folder}}/storage /var/www/{{folder}}/bootstrap/cache\nsudo chmod -R 775 /var/www/{{folder}}/storage /var/www/{{folder}}/bootstrap/cache\n\n# .env hanya bisa dibaca root dan web server\nsudo chown root:www-data /var/www/{{folder}}/.env\nsudo chmod 640 /var/www/{{folder}}/.env'
+                    }
+                ]
+            },
+            {
+                id: 'nginx',
+                title: 'Hubungkan domain lewat Nginx',
+                summary: 'Arahkan domain ke folder public proyek.',
+                intro: p => isAdd(p)
+                    ? '<div class="callout ok">Konfigurasi ini tidak memakai <code>default_server</code>, jadi tidak bentrok dengan proyek lama. Nginx memilih proyek berdasarkan <code>server_name</code>.</div>'
+                    : '',
+                subs: p => [
+                    { title: 'Buat file konfigurasi', code: 'sudo nano /etc/nginx/sites-available/{{folder}}' },
+                    { title: 'Isi dengan konfigurasi ini', label: '/etc/nginx/sites-available/' + p.folder, code: nginxTpl(p) },
+                    {
+                        title: 'Aktifkan site dan muat ulang Nginx',
+                        code: (isAdd(p) ? '' : 'sudo rm -f /etc/nginx/sites-enabled/default\n') +
+                              'sudo ln -sf /etc/nginx/sites-available/{{folder}} /etc/nginx/sites-enabled/\nsudo nginx -t && sudo systemctl reload nginx\nsudo systemctl reload php{{v}}-fpm',
+                        note: 'Nginx hanya dimuat ulang kalau <code>nginx -t</code> lolos, jadi salah ketik tidak membuat situs lain ikut mati. Setelah ini, buka <code>http://' + esc(p.domain) + '</code> untuk mengecek.'
+                    }
+                ]
+            },
+            {
+                id: 'ssl',
+                title: 'Pasang HTTPS dengan Let\u2019s Encrypt',
+                summary: 'Sertifikat SSL gratis yang diperpanjang otomatis.',
+                intro: () => '<div class="callout info">Kamera, mikrofon, dan lokasi (GPS) di browser hanya bisa dipakai lewat HTTPS.</div>',
+                subs: p => {
+                    const s = [
+                        {
+                            title: 'Pastikan domain sudah mengarah ke VPS',
+                            code: 'dig +short {{domain}}\ncurl -4 -s ifconfig.me; echo',
+                            note: 'Kedua perintah harus menampilkan IP yang sama. Kalau belum, tunggu propagasi DNS dulu.'
+                        }
+                    ];
+                    if (!isAdd(p)) s.push({ title: 'Pasang Certbot', code: 'sudo apt install -y certbot python3-certbot-nginx' });
+                    s.push({
+                        title: 'Minta sertifikat untuk domain ini',
+                        code: 'sudo certbot --nginx -d {{domain}}' + (p.email ? ' -m {{email}} --agree-tos --redirect' : ''),
+                        note: p.email
+                            ? 'Certbot juga memasang redirect otomatis dari HTTP ke HTTPS.'
+                            : 'Certbot akan menanyakan email dan persetujuan syarat layanan. Isi kolom email di data proyek supaya perintahnya langsung lengkap.'
+                    });
+                    s.push({
+                        title: 'Ganti APP_URL ke HTTPS',
+                        code: 'cd /var/www/{{folder}}\nsudo sed -i \'s|^APP_URL=.*|APP_URL=https://{{domain}}|\' .env\n' + PHP(p) + ' artisan config:cache\nsudo chown -R www-data:www-data storage bootstrap/cache'
+                    });
+                    s.push({ title: 'Uji perpanjangan otomatis', code: 'sudo certbot renew --dry-run' });
+                    return s;
+                }
+            },
+            {
+                id: 'update', bonus: true, icon: '\u21BB',
+                title: 'Update aplikasi setelah push baru',
+                summary: 'Jalankan setiap kali ada perubahan di repo.',
+                subs: p => [
+                    {
+                        title: 'Tarik kode terbaru dan perbarui cache',
+                        code: 'cd /var/www/{{folder}}\n' + PHP(p) + ' artisan down\ngit pull\n' + COMPOSER(p) + ' install --no-dev --optimize-autoloader\nnpm install && npm run build\n' +
+                              PHP(p) + ' artisan migrate --force\n' + PHP(p) + ' artisan config:cache\n' + PHP(p) + ' artisan route:cache\n' + PHP(p) + ' artisan view:cache\n' +
+                              'sudo chown -R www-data:www-data storage bootstrap/cache\nsudo systemctl reload php{{v}}-fpm\n' + PHP(p) + ' artisan up',
+                        note: 'Kalau ada perintah yang gagal, perbaiki dulu lalu jalankan <code>artisan up</code> supaya situs tidak tertahan di mode maintenance.'
+                    },
+                    {
+                        title: 'Jalankan scheduler (opsional)',
+                        code: 'sudo crontab -u www-data -e\n\n# Tambahkan baris ini di paling bawah:\n* * * * * cd /var/www/{{folder}} && php{{v}} artisan schedule:run >> /dev/null 2>&1',
+                        note: 'Hanya perlu kalau proyek memakai task scheduling Laravel.'
+                    }
+                ]
+            },
+            {
+                id: 'trouble', bonus: true, icon: '?',
+                title: 'Kalau ada error',
+                summary: 'Penyebab umum dan cara memeriksanya.',
+                subs: p => [
+                    {
+                        title: '502 Bad Gateway',
+                        code: 'ls /var/run/php/\nsudo systemctl status php{{v}}-fpm',
+                        note: 'Socket PHP-FPM di Nginx tidak cocok dengan versi yang terpasang, atau servisnya mati. Pastikan <code>php' + esc(p.v) + '-fpm.sock</code> ada.'
+                    },
+                    {
+                        title: '500 Server Error',
+                        code: 'tail -n 50 /var/www/{{folder}}/storage/logs/laravel.log\nsudo chown -R www-data:www-data /var/www/{{folder}}/storage /var/www/{{folder}}/bootstrap/cache',
+                        note: 'Baca pesan error di log. Penyebab paling sering: izin folder <code>storage</code> atau isi <code>.env</code> yang salah.'
+                    },
+                    {
+                        title: 'Yang muncul malah halaman "Welcome to nginx"',
+                        code: 'ls -l /etc/nginx/sites-enabled/\nsudo nginx -T | grep server_name',
+                        note: 'Site default masih aktif, atau <code>server_name</code> tidak sama dengan domain yang dibuka.'
+                    },
+                    {
+                        title: 'SQLSTATE[HY000] [1045] Access denied',
+                        code: 'cd /var/www/{{folder}}\n' + PHP(p) + ' artisan config:clear\nsudo grep ^DB_ .env',
+                        note: 'Nama database, user, atau password di <code>.env</code> berbeda dengan yang dibuat di MySQL. Setelah diperbaiki, jalankan <code>config:cache</code> lagi.'
+                    },
+                    {
+                        title: 'Vite manifest not found',
+                        code: 'cd /var/www/{{folder}}\nnpm install && npm run build',
+                        note: 'Aset frontend belum di-build.'
+                    },
+                    {
+                        title: 'Certbot gagal memverifikasi domain',
+                        code: 'dig +short {{domain}}\nsudo ufw status',
+                        note: 'DNS belum mengarah ke IP VPS, atau port 80 tertutup di firewall.'
+                    }
+                ]
+            }
+        ];
+
+        const visibleSteps = () => STEPS.filter(s => !s.modes || s.modes.includes(state.mode));
+        const mainSteps = () => visibleSteps().filter(s => !s.bonus);
+
+        /* ================= Rendering ================= */
+        function highlight(tpl, p, lang) {
+            return tpl.split('\n').map(line => {
+                const html = line.split(/(\{\{\w+\}\})/).map(part => {
+                    const m = part.match(/^\{\{(\w+)\}\}$/);
+                    if (m) {
+                        const k = m[1];
+                        return '<span class="tok" data-k="' + k + '" tabindex="0" role="button" title="Klik untuk mengubah ' + LABEL[k] + '">' + esc(p[k] != null ? p[k] : '') + '</span>';
+                    }
+                    return esc(part);
+                }).join('');
+                return (lang !== 'sql' && /^\s*#/.test(line)) ? '<span class="cm">' + html + '</span>' : html;
+            }).join('\n');
+        }
+
+        function subHTML(sub, idx, p) {
+            let h = '<h3><span class="letter">' + String.fromCharCode(65 + idx) + '</span><span>' + esc(sub.title) + '</span></h3>';
+            if (sub.callout) h += '<div class="callout ' + sub.callout.type + '">' + sub.callout.html + '</div>';
+            if (sub.code != null) {
+                h += '<div class="code"><div class="code-bar"><span>' + esc(sub.label || 'terminal') + '</span>' +
+                     '<button type="button" class="copy" data-copy>Salin</button></div>' +
+                     '<pre><code>' + highlight(sub.code, p, sub.lang) + '</code></pre></div>';
+            }
+            if (sub.note) h += '<p class="note">' + sub.note + '</p>';
+            return h;
+        }
+
+        const CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+
+        function stepHTML(step, n, p) {
+            const done = state.done.has(step.id);
+            const open = state.open.has(step.id);
+            const subs = step.subs(p);
+            const cls = ['step', done ? 'done' : '', open ? 'open' : '', step.bonus ? 'bonus' : ''].filter(Boolean).join(' ');
+            return '<article class="' + cls + '" id="step-' + step.id + '" data-id="' + step.id + '">' +
+                '<h2><button type="button" class="step-toggle" aria-expanded="' + open + '" aria-controls="body-' + step.id + '">' +
+                    '<span class="num" aria-hidden="true">' + (step.bonus ? step.icon : n) + '</span>' +
+                    '<span class="step-titles"><span class="step-title">' + (step.bonus ? '' : '<span class="sr-only" style="position:absolute;left:-9999px">Langkah ' + n + ': </span>') + esc(step.title) + '</span>' +
+                    '<span class="step-sum">' + esc(step.summary) + '</span></span>' +
+                    '<span class="badge-done">Selesai</span>' + CHEV +
+                '</button></h2>' +
+                '<div class="step-body" id="body-' + step.id + '">' +
+                    '<div class="step-intro">' + (step.intro ? step.intro(p) : '') + '</div>' +
+                    subs.map((s, i) => '<div class="sub">' + subHTML(s, i, p) + '</div>').join('') +
+                    (step.bonus ? '' : '<div class="step-foot">' + footHTML(step) + '</div>') +
+                '</div>' +
+            '</article>';
+        }
+
+        function footHTML(step) {
+            const list = mainSteps();
+            const idx = list.findIndex(s => s.id === step.id);
+            const isLast = idx === list.length - 1;
+            if (state.done.has(step.id)) {
+                return '<button type="button" class="btn ghost" data-done>Batalkan tanda selesai</button>';
+            }
+            return '<button type="button" class="btn primary" data-done>' + (isLast ? 'Tandai selesai' : 'Selesai, lanjut ke langkah ' + (idx + 2)) + '</button>' +
+                   '<span class="foot-hint">Progres tersimpan di browser ini.</span>';
+        }
+
+        function renderSteps() {
+            const p = state.p;
+            const main = mainSteps();
+            const bonus = visibleSteps().filter(s => s.bonus);
+            let html = main.map((s, i) => stepHTML(s, i + 1, p)).join('');
+            html += '<section class="finish" id="finish" hidden></section>';
+            html += '<h2 class="group-title">Setelah aplikasi online</h2>';
+            html += bonus.map(s => stepHTML(s, 0, p)).join('');
+            html += '<div class="empty" id="emptyState" hidden></div>';
+            $('#steps').innerHTML = html;
+            renderFinish();
+            observeSteps();
+            if (state.query) applyFilter();
+        }
+
+        function refreshContent(changed) {
+            const p = state.p;
+            visibleSteps().forEach(step => {
+                const el = document.getElementById('step-' + step.id);
+                if (!el) return;
+                const subs = step.subs(p);
+                $$('.sub', el).forEach((subEl, i) => { if (subs[i]) subEl.innerHTML = subHTML(subs[i], i, p); });
+                const intro = $('.step-intro', el);
+                if (intro) intro.innerHTML = step.intro ? step.intro(p) : '';
+            });
+            if (changed.length && !reduceMotion) {
+                $$('.tok').forEach(t => { if (changed.includes(t.dataset.k)) t.classList.add('flash'); });
+            }
+            renderFinish();
+            if (state.query) applyFilter();
+        }
+
+        function renderNav() {
+            const main = mainSteps();
+            const bonus = visibleSteps().filter(s => s.bonus);
+            let h = '<ol class="rail-list"><span class="rail-fill" id="railFill" aria-hidden="true"></span>';
+            main.forEach((s, i) => {
+                const done = state.done.has(s.id);
+                h += '<li><a href="#step-' + s.id + '" class="rail-item' + (done ? ' done' : '') + '" data-id="' + s.id + '">' +
+                     '<span class="dot" aria-hidden="true">' + (i + 1) + '</span><span>' + esc(shortTitle(s)) + '</span>' +
+                     (done ? '<span style="position:absolute;left:-9999px"> (selesai)</span>' : '') + '</a></li>';
+            });
+            h += '</ol><ul class="rail-sub">';
+            bonus.forEach(s => {
+                h += '<li><a href="#step-' + s.id + '" class="rail-item" data-id="' + s.id + '"><span class="dot" aria-hidden="true">' + s.icon + '</span><span>' + esc(shortTitle(s)) + '</span></a></li>';
+            });
+            h += '</ul>';
+            $('#railNav').innerHTML = h;
+            updateProgress();
+        }
+
+        function shortTitle(s) {
+            return ({
+                prep: 'Siapkan server', clone: 'Clone dan build', db: 'Database MySQL', env: '.env dan migrasi',
+                perm: 'Cache dan izin', nginx: 'Nginx', ssl: 'HTTPS', update: 'Update aplikasi', trouble: 'Kalau ada error'
+            })[s.id] || s.title;
+        }
+
+        function updateProgress() {
+            const main = mainSteps();
+            const total = main.length;
+            const count = main.filter(s => state.done.has(s.id)).length;
+            const pct = total ? Math.round(count / total * 100) : 0;
+            const bar = $('#topBar');
+            bar.style.width = pct + '%';
+            bar.classList.toggle('complete', count === total);
+            $('#topProgress').innerHTML = '<strong>' + count + '</strong> dari ' + total + ' langkah selesai';
+
+            const fill = $('#railFill');
+            const list = $('.rail-list');
+            if (fill && list) {
+                const items = $$('.rail-item', list);
+                let lastDone = -1;
+                items.forEach((a, i) => { if (state.done.has(a.dataset.id)) lastDone = i; });
+                // Fill the rail up to the last contiguous completed step.
+                let contiguous = -1;
+                for (let i = 0; i < items.length; i++) { if (state.done.has(items[i].dataset.id)) contiguous = i; else break; }
+                if (contiguous >= 0 && items[contiguous]) {
+                    const target = items[Math.min(contiguous + (contiguous < items.length - 1 ? 1 : 0), items.length - 1)];
+                    const top = items[0].offsetTop + items[0].offsetHeight / 2;
+                    const end = target.offsetTop + target.offsetHeight / 2;
+                    fill.style.height = Math.max(0, end - top) + 'px';
+                } else {
+                    fill.style.height = '0px';
+                }
             }
         }
 
-        function setDeployMode(mode) {
-            config.mode = mode;
-            localStorage.setItem('vps_deploy_config_v6', JSON.stringify(config));
-
-            const btnInitial = document.getElementById('btnModeInitial');
-            const btnAdd = document.getElementById('btnModeAdd');
-            const radioInitial = document.getElementById('radioInitial');
-            const radioAdd = document.getElementById('radioAdd');
-
-            const step1Section = document.getElementById('langkah-1');
-            const navStep1 = document.getElementById('nav-langkah-1');
-            const noticeInitial = document.getElementById('noticeInitial');
-            const noticeMultiApp = document.getElementById('noticeMultiApp');
-            const tipMultiFolder = document.getElementById('tipMultiFolder');
-            const nginxMultiWarning = document.getElementById('nginxMultiWarning');
-            const nginxReloadNote = document.getElementById('nginxReloadNote');
-            const certbotInstallBlock = document.getElementById('certbotInstallBlock');
-
-            if (mode === 'add') {
-                // Button Styling
-                btnAdd.className = "text-left p-3.5 rounded-lg border-2 border-emerald-600 bg-white shadow-sm transition flex items-start gap-3";
-                radioAdd.className = "w-4 h-4 rounded-full border-4 border-emerald-600 mt-0.5 shrink-0";
-
-                btnInitial.className = "text-left p-3.5 rounded-lg border border-slate-300 bg-slate-100/70 hover:bg-white transition flex items-start gap-3";
-                radioInitial.className = "w-4 h-4 rounded-full border-2 border-slate-400 mt-0.5 shrink-0";
-
-                // Hide Step 1 & Adjust UI
-                step1Section.classList.add('hidden');
-                navStep1.classList.add('hidden');
-                noticeInitial.classList.add('hidden');
-                noticeMultiApp.classList.remove('hidden');
-                tipMultiFolder.classList.remove('hidden');
-                nginxMultiWarning.classList.remove('hidden');
-                nginxReloadNote.classList.remove('hidden');
-                certbotInstallBlock.classList.add('hidden');
-
-                document.getElementById('labelCertbotStepB').textContent = 'A.';
-                document.getElementById('labelCertbotStepC').textContent = 'B.';
-
-                // Renumber Badges 2..7 -> 1..6
-                document.querySelectorAll('.step-badge').forEach(el => {
-                    const base = parseInt(el.getAttribute('data-base'), 10);
-                    el.textContent = base - 1;
-                });
-                document.querySelectorAll('.step-num-nav').forEach(el => {
-                    const base = parseInt(el.getAttribute('data-base'), 10);
-                    el.textContent = base - 1;
-                });
-            } else {
-                // Button Styling
-                btnInitial.className = "text-left p-3.5 rounded-lg border-2 border-red-600 bg-white shadow-sm transition flex items-start gap-3";
-                radioInitial.className = "w-4 h-4 rounded-full border-4 border-red-600 mt-0.5 shrink-0";
-
-                btnAdd.className = "text-left p-3.5 rounded-lg border border-slate-300 bg-slate-100/70 hover:bg-white transition flex items-start gap-3";
-                radioAdd.className = "w-4 h-4 rounded-full border-2 border-slate-400 mt-0.5 shrink-0";
-
-                // Show Step 1 & Reset UI
-                step1Section.classList.remove('hidden');
-                navStep1.classList.remove('hidden');
-                noticeInitial.classList.remove('hidden');
-                noticeMultiApp.classList.add('hidden');
-                tipMultiFolder.classList.add('hidden');
-                nginxMultiWarning.classList.add('hidden');
-                nginxReloadNote.classList.add('hidden');
-                certbotInstallBlock.classList.remove('hidden');
-
-                document.getElementById('labelCertbotStepB').textContent = 'B.';
-                document.getElementById('labelCertbotStepC').textContent = 'C.';
-
-                // Restore Badges 2..7
-                document.querySelectorAll('.step-badge').forEach(el => {
-                    el.textContent = el.getAttribute('data-base');
-                });
-                document.querySelectorAll('.step-num-nav').forEach(el => {
-                    el.textContent = el.getAttribute('data-base');
-                });
-            }
-
-            updateAllSnippets();
-            updateChecklistUI();
-        }
-
-        function loadStoredConfig() {
-            const saved = localStorage.getItem('vps_deploy_config_v6');
-            if (saved) {
-                try {
-                    const parsed = JSON.parse(saved);
-                    Object.assign(config, parsed);
-
-                    document.getElementById('inputRepoUrl').value = config.repoUrl;
-                    document.getElementById('inputFolderName').value = config.folderName;
-                    document.getElementById('inputDomain').value = config.domain;
-                    document.getElementById('inputDbName').value = config.dbName;
-                    document.getElementById('inputDbUser').value = config.dbUser;
-                    document.getElementById('inputDbPassword').value = config.dbPassword;
-                    document.getElementById('inputPhpVersion').value = config.phpVersion;
-                    document.getElementById('inputAppName').value = config.appName;
-                } catch(e) {}
-            }
-        }
-
-        function applyConfiguration() {
-            config.repoUrl = document.getElementById('inputRepoUrl').value.trim() || 'https://github.com/Masmas99/Masmas99';
-            config.folderName = document.getElementById('inputFolderName').value.trim() || getRepoNameFromUrl(config.repoUrl);
-            config.domain = document.getElementById('inputDomain').value.trim() || 'masmas.domainanda.com';
-            config.dbName = document.getElementById('inputDbName').value.trim() || 'database';
-            config.dbUser = document.getElementById('inputDbUser').value.trim() || 'mashudiusername';
-            config.dbPassword = document.getElementById('inputDbPassword').value.trim() || 'PasswordKuat123#';
-            config.phpVersion = document.getElementById('inputPhpVersion').value || '8.3';
-            config.appName = document.getElementById('inputAppName').value.trim() || 'Laravel';
-
-            localStorage.setItem('vps_deploy_config_v6', JSON.stringify(config));
-
-            document.getElementById('labelFolder').textContent = config.folderName;
-            document.getElementById('labelDomain').textContent = config.domain;
-            document.getElementById('labelDb').textContent = config.dbName;
-
-            updateAllSnippets();
-
-            const notice = document.getElementById('saveNotice');
-            notice.classList.remove('hidden');
-            setTimeout(() => notice.classList.add('hidden'), 2500);
-
-            showToast("Parameter diperbarui!");
-        }
-
-        function resetDefaultConfig() {
-            localStorage.removeItem('vps_deploy_config_v6');
-            document.getElementById('inputRepoUrl').value = 'https://github.com/Masmas99/Masmas99';
-            document.getElementById('inputFolderName').value = 'Masmas99';
-            document.getElementById('inputDomain').value = 'masmas.domainanda.com';
-            document.getElementById('inputDbName').value = 'database';
-            document.getElementById('inputDbUser').value = 'mashudiusername';
-            document.getElementById('inputDbPassword').value = 'PasswordKuat123#';
-            document.getElementById('inputPhpVersion').value = '8.3';
-            document.getElementById('inputAppName').value = 'Laravel';
-            applyConfiguration();
-        }
-
-        function updateAllSnippets() {
-            const v = config.phpVersion;
-            const f = config.folderName;
-            const d = config.domain;
-            const dbN = config.dbName;
-            const dbU = config.dbUser;
-            const dbP = config.dbPassword;
-            const app = config.appName;
-            const r = config.repoUrl;
-            const isAddMode = config.mode === 'add';
-
-            // Dynamic Labels for PHP
-            const lblB = document.getElementById('labelPhpVersionB');
-            if (lblB) lblB.textContent = v;
-            const lblC = document.getElementById('labelPhpVersionC');
-            if (lblC) lblC.textContent = v;
-            const lblTip = document.getElementById('labelPhpVersionTip');
-            if (lblTip) lblTip.textContent = v;
-
-            // 1B
-            document.getElementById('cmd-1b').textContent = 
-`sudo apt install -y software-properties-common
-sudo add-apt-repository -y ppa:ondrej/php
-sudo apt update
-
-sudo apt install -y php${v} php${v}-cli php${v}-fpm php${v}-mysql php${v}-common \\
-    php${v}-xml php${v}-curl php${v}-mbstring php${v}-zip php${v}-bcmath \\
-    php${v}-intl php${v}-gd`;
-
-            // 1C
-            document.getElementById('cmd-1c').textContent = 
-`sudo update-alternatives --set php /usr/bin/php${v}
-php -v`;
-
-            // 2A
-            const repoName = getRepoNameFromUrl(r);
-            let cloneCmd = `sudo git clone ${r}`;
-            if (f && f !== repoName) {
-                cloneCmd = `sudo git clone ${r} ${f}`;
-            }
-            const targetDir = f || repoName;
-
-            document.getElementById('cmd-2a').textContent = 
-`cd /var/www
-${cloneCmd}
-cd /var/www/${targetDir}`;
-
-            // 3B
-            document.getElementById('cmd-3b').textContent = 
-`CREATE DATABASE IF NOT EXISTS \`${dbN}\`;
-CREATE USER IF NOT EXISTS '${dbU}'@'localhost' IDENTIFIED BY '${dbP}';
-CREATE USER IF NOT EXISTS '${dbU}'@'127.0.0.1' IDENTIFIED BY '${dbP}';
-GRANT ALL PRIVILEGES ON \`${dbN}\`.* TO '${dbU}'@'localhost';
-GRANT ALL PRIVILEGES ON \`${dbN}\`.* TO '${dbU}'@'127.0.0.1';
-FLUSH PRIVILEGES;
-EXIT;`;
-
-            // 4B
-            let formattedAppUrl = d || 'localhost:8000';
-            if (!formattedAppUrl.startsWith('http://') && !formattedAppUrl.startsWith('https://')) {
-                formattedAppUrl = 'http://' + formattedAppUrl;
-            }
-
-            document.getElementById('cmd-4b').textContent = 
-`APP_NAME="${app}"
-APP_ENV=production
-APP_KEY="base64:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-APP_DEBUG=false
-APP_URL=${formattedAppUrl}
-
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=${dbN}
-DB_USERNAME=${dbU}
-DB_PASSWORD="${dbP}"`;
-
-            // 5A
-            document.getElementById('cmd-5a').textContent = 
-`sudo chown -R www-data:www-data /var/www/${targetDir}
-sudo chmod -R 775 /var/www/${targetDir}/storage /var/www/${targetDir}/bootstrap/cache`;
-
-            // 6A
-            document.getElementById('cmd-6a').textContent = `sudo nano /etc/nginx/sites-available/${targetDir}`;
-            document.getElementById('nginxFileTitle').textContent = `/etc/nginx/sites-available/${targetDir}`;
-
-            // 6B (Remove default_server in Add Project Mode so existing sites are untouched)
-            const listenDirectives = isAddMode
-                ? `    listen 80;\n    listen [::]:80;`
-                : `    listen 80 default_server;\n    listen [::]:80 default_server;`;
-
-            document.getElementById('cmd-6b').textContent = 
-`server {
-${listenDirectives}
-    server_name ${d};
-    root /var/www/${targetDir}/public;
-
-    add_header X-Frame-Options "SAMEORIGIN";
-    add_header X-Content-Type-Options "nosniff";
-
-    index index.php index.html;
-
-    charset utf-8;
-
-    location / {
-        try_files $uri $uri/ /index.php?$query_string;
-    }
-
-    location = /favicon.ico { access_log off; log_not_found off; }
-    location = /robots.txt  { access_log off; log_not_found off; }
-
-    error_page 404 /index.php;
-
-    location ~ \\.php$ {
-        fastcgi_pass unix:/var/run/php/php${v}-fpm.sock;
-        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
-        include fastcgi_params;
-    }
-
-    location ~ /\\.(?!well-known).* {
-        deny all;
-    }
-}`;
-
-            // 6C (Zero downtime reload in Add Project Mode)
-            if (isAddMode) {
-                document.getElementById('cmd-6c').textContent = 
-`sudo ln -sf /etc/nginx/sites-available/${targetDir} /etc/nginx/sites-enabled/
-sudo nginx -t
-sudo systemctl reload php${v}-fpm
-sudo systemctl reload nginx`;
-            } else {
-                document.getElementById('cmd-6c').textContent = 
-`sudo rm -f /etc/nginx/sites-enabled/default
-sudo ln -sf /etc/nginx/sites-available/${targetDir} /etc/nginx/sites-enabled/
-sudo nginx -t
-sudo systemctl restart php${v}-fpm
-sudo systemctl reload nginx`;
-            }
-
-            // 7B
-            document.getElementById('cmd-7b').textContent = `sudo certbot --nginx -d ${d}`;
-
-            // 7C
-            document.getElementById('cmd-7c').textContent = 
-`# Buka nano .env dan ubah menjadi HTTPS:
-# APP_URL=https://${d}
-
-# Kemudian refresh cache konfigurasi:
-php artisan config:cache`;
-        }
-
-        // Copy functionality with fallback
-        function copySnippet(elementId, btnElement) {
-            const el = document.getElementById(elementId);
+        function renderFinish() {
+            const el = $('#finish');
             if (!el) return;
-            const text = el.innerText || el.textContent;
+            const main = mainSteps();
+            const all = main.length && main.every(s => state.done.has(s.id));
+            el.hidden = !all || !!state.query;
+            if (all) {
+                const url = 'https://' + state.p.domain;
+                el.innerHTML = '<h2>Aplikasi Anda sudah online</h2>' +
+                    '<p>Buka situsnya untuk memastikan semuanya berjalan. Untuk perubahan kode berikutnya, pakai langkah update di bawah.</p>' +
+                    '<a class="btn ok" href="' + esc(url) + '" target="_blank" rel="noopener">Buka ' + esc(state.p.domain) + '</a>';
+            }
+        }
 
-            const onSuccess = () => {
-                showToast("Tersalin ke clipboard!");
-                if (btnElement) {
-                    const originalText = btnElement.innerText;
-                    btnElement.innerText = "Tersalin!";
-                    btnElement.classList.add("text-green-400");
-                    setTimeout(() => {
-                        btnElement.innerText = originalText;
-                        btnElement.classList.remove("text-green-400");
-                    }, 1800);
+        /* ================= Interaction ================= */
+        function setOpen(id, open) {
+            const el = document.getElementById('step-' + id);
+            if (open) state.open.add(id); else state.open.delete(id);
+            if (!el) return;
+            el.classList.toggle('open', open);
+            $('.step-toggle', el).setAttribute('aria-expanded', String(open));
+        }
+
+        function scrollToStep(id) {
+            const el = document.getElementById('step-' + id);
+            if (el) el.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+        }
+
+        function toggleDone(id) {
+            const main = mainSteps();
+            const idx = main.findIndex(s => s.id === id);
+            const el = document.getElementById('step-' + id);
+            if (state.done.has(id)) {
+                state.done.delete(id);
+                el.classList.remove('done');
+            } else {
+                state.done.add(id);
+                el.classList.add('done');
+                setOpen(id, false);
+                const next = main.slice(idx + 1).find(s => !state.done.has(s.id));
+                if (next) {
+                    setOpen(next.id, true);
+                    setTimeout(() => scrollToStep(next.id), 60);
+                } else if (main.every(s => state.done.has(s.id))) {
+                    toast('Semua langkah selesai.');
+                    setTimeout(() => { const f = $('#finish'); if (f) f.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' }); }, 60);
+                }
+            }
+            main.forEach(s => { const e = document.getElementById('step-' + s.id); if (e) $('.step-foot', e).innerHTML = footHTML(s); });
+            saveDone();
+            renderNav();
+            renderFinish();
+            markCurrent(currentId);
+        }
+
+        function copyText(text, btn) {
+            const ok = () => {
+                toast('Tersalin ke clipboard.');
+                if (btn) {
+                    const old = btn.textContent;
+                    btn.textContent = 'Tersalin';
+                    btn.classList.add('copied');
+                    setTimeout(() => { btn.textContent = old; btn.classList.remove('copied'); }, 1600);
                 }
             };
-
             if (navigator.clipboard && window.isSecureContext) {
-                navigator.clipboard.writeText(text).then(onSuccess).catch(() => fallbackCopy(text, onSuccess));
+                navigator.clipboard.writeText(text).then(ok).catch(() => fallbackCopy(text, ok));
             } else {
-                fallbackCopy(text, onSuccess);
+                fallbackCopy(text, ok);
             }
         }
-
-        function fallbackCopy(text, cb) {
-            const textArea = document.createElement("textarea");
-            textArea.value = text;
-            textArea.style.position = "fixed";
-            textArea.style.left = "-999999px";
-            textArea.style.top = "-999999px";
-            document.body.appendChild(textArea);
-            textArea.focus();
-            textArea.select();
-            try {
-                document.execCommand('copy');
-                if (cb) cb();
-            } catch (err) {
-                showToast("Silakan blok teks dan salin manual.");
-            }
-            document.body.removeChild(textArea);
+        function fallbackCopy(text, ok) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy') ? ok() : toast('Blok teksnya lalu salin manual.'); }
+            catch (e) { toast('Blok teksnya lalu salin manual.'); }
+            document.body.removeChild(ta);
         }
 
         let toastTimer;
-        function showToast(msg) {
-            const toast = document.getElementById('toast');
-            toast.textContent = msg;
-            toast.classList.remove('translate-y-16', 'opacity-0');
+        function toast(msg) {
+            const t = $('#toast');
+            t.textContent = msg;
+            t.classList.add('show');
             clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => {
-                toast.classList.add('translate-y-16', 'opacity-0');
-            }, 2000);
+            toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
         }
 
-        // Checklist logic
-        function toggleStepCheck(stepNum) {
-            const cb = document.querySelector(`input[data-step="${stepNum}"]`);
-            const isChecked = cb ? cb.checked : false;
-            const section = document.getElementById(`langkah-${stepNum}`);
-            if (section) {
-                if (isChecked) {
-                    section.classList.add('border-green-400', 'bg-green-50/20');
-                } else {
-                    section.classList.remove('border-green-400', 'bg-green-50/20');
-                }
+        function focusField(key) {
+            const field = $('.field[data-key="' + key + '"]');
+            const input = document.getElementById('f-' + key);
+            if (!field || !input) return;
+            $('#params').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+            setTimeout(() => {
+                input.focus({ preventScroll: true });
+                if (input.select && input.tagName === 'INPUT') input.select();
+                field.classList.add('ping');
+                setTimeout(() => field.classList.remove('ping'), 1400);
+            }, reduceMotion ? 0 : 350);
+        }
+
+        // Steps area: delegated events
+        $('#steps').addEventListener('click', e => {
+            const tok = e.target.closest('.tok');
+            if (tok) { focusField(tok.dataset.k); return; }
+            const copy = e.target.closest('[data-copy]');
+            if (copy) { copyText($('code', copy.closest('.code')).textContent, copy); return; }
+            const done = e.target.closest('[data-done]');
+            if (done) { toggleDone(done.closest('.step').dataset.id); return; }
+            const toggle = e.target.closest('.step-toggle');
+            if (toggle) {
+                const id = toggle.closest('.step').dataset.id;
+                setOpen(id, !state.open.has(id));
             }
-            saveChecklist();
-            updateChecklistUI();
+        });
+        $('#steps').addEventListener('keydown', e => {
+            const tok = e.target.closest('.tok');
+            if (tok && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); focusField(tok.dataset.k); }
+        });
+        $('#steps').addEventListener('animationend', e => { if (e.target.classList.contains('tok')) e.target.classList.remove('flash'); });
+
+        $('#railNav').addEventListener('click', e => {
+            const a = e.target.closest('.rail-item');
+            if (!a) return;
+            e.preventDefault();
+            if (state.query) { $('#search').value = ''; state.query = ''; applyFilter(); }
+            setOpen(a.dataset.id, true);
+            scrollToStep(a.dataset.id);
+            history.replaceState(null, '', '#step-' + a.dataset.id);
+        });
+
+        // Scroll spy
+        let observer, currentId = null;
+        function markCurrent(id) {
+            currentId = id;
+            $$('.rail-item').forEach(a => a.classList.toggle('current', a.dataset.id === id));
+        }
+        function observeSteps() {
+            if (observer) observer.disconnect();
+            if (!('IntersectionObserver' in window)) return;
+            observer = new IntersectionObserver(entries => {
+                entries.forEach(en => { if (en.isIntersecting) markCurrent(en.target.dataset.id); });
+            }, { rootMargin: '-35% 0px -60% 0px' });
+            $$('.step').forEach(s => observer.observe(s));
         }
 
-        function saveChecklist() {
-            const checked = [];
-            for (let i = 1; i <= 7; i++) {
-                const cb = document.querySelector(`input[data-step="${i}"]`);
-                if (cb && cb.checked) checked.push(i);
-            }
-            localStorage.setItem('vps_deploy_checklist_v3', JSON.stringify(checked));
-        }
-
-        function loadChecklist() {
-            const saved = localStorage.getItem('vps_deploy_checklist_v3');
-            if (saved) {
-                try {
-                    const checked = JSON.parse(saved);
-                    checked.forEach(stepNum => {
-                        const cb = document.querySelector(`input[data-step="${stepNum}"]`);
-                        if (cb) cb.checked = true;
-                        const section = document.getElementById(`langkah-${stepNum}`);
-                        if (section) {
-                            section.classList.add('border-green-400', 'bg-green-50/20');
-                        }
-                    });
-                } catch(e) {}
-            }
-            updateChecklistUI();
-        }
-
-        function updateChecklistUI() {
-            const isAddMode = config.mode === 'add';
-            const startStep = isAddMode ? 2 : 1;
-            const totalSteps = isAddMode ? 6 : 7;
-            let count = 0;
-
-            for (let i = startStep; i <= 7; i++) {
-                const cb = document.querySelector(`input[data-step="${i}"]`);
-                if (cb && cb.checked) count++;
-            }
-
-            const pct = Math.round((count / totalSteps) * 100);
-            document.getElementById('topProgressBar').style.width = pct + '%';
-            document.getElementById('sideProgressBar').style.width = pct + '%';
-            document.getElementById('progressLabel').textContent = `${count} / ${totalSteps} Selesai`;
-        }
-
-        function resetChecklist() {
-            localStorage.removeItem('vps_deploy_checklist_v3');
-            for (let i = 1; i <= 7; i++) {
-                const cb = document.querySelector(`input[data-step="${i}"]`);
-                if (cb) cb.checked = false;
-                const sec = document.getElementById(`langkah-${i}`);
-                if (sec) {
-                    sec.classList.remove('border-green-400', 'bg-green-50/20');
-                }
-            }
-            updateChecklistUI();
-            showToast("Checklist direset.");
-        }
-
-        // Live Filter
-        document.getElementById('searchFilter').addEventListener('input', function(e) {
-            const val = e.target.value.toLowerCase().trim();
-            const sections = document.querySelectorAll('.step-section');
-            sections.forEach(sec => {
-                if (config.mode === 'add' && sec.id === 'langkah-1') return;
-                const text = sec.textContent.toLowerCase();
-                if (!val || text.includes(val)) {
-                    sec.style.display = 'block';
-                } else {
-                    sec.style.display = 'none';
-                }
+        // Search
+        function applyFilter() {
+            const q = state.query.toLowerCase();
+            let matches = 0;
+            $$('.step').forEach(step => {
+                const subs = $$('.sub', step);
+                let any = false;
+                subs.forEach(s => {
+                    const m = !q || s.textContent.toLowerCase().includes(q);
+                    s.hidden = !m;
+                    if (m) any = true;
+                });
+                const titleMatch = q && $('.step-titles', step).textContent.toLowerCase().includes(q);
+                if (titleMatch && !any) subs.forEach(s => { s.hidden = false; });
+                const show = !q || any || titleMatch;
+                step.hidden = !show;
+                if (q && show) matches++;
             });
+            $('#main').classList.toggle('searching', !!q);
+            $$('.step-foot, .step-intro').forEach(el => { el.style.display = q ? 'none' : ''; });
+            $$('.group-title').forEach(el => { el.hidden = !!q; });
+            const status = $('#searchStatus');
+            const empty = $('#emptyState');
+            if (q) {
+                status.hidden = matches === 0;
+                status.textContent = matches + ' langkah berisi \u201C' + state.query + '\u201D. Tekan Esc untuk menghapus pencarian.';
+                empty.hidden = matches !== 0;
+                empty.innerHTML = 'Tidak ada perintah yang berisi \u201C' + esc(state.query) + '\u201D. Coba kata lain, misalnya <code>nginx</code>, <code>migrate</code>, atau <code>certbot</code>.';
+            } else {
+                status.hidden = true;
+                if (empty) empty.hidden = true;
+            }
+            renderFinish();
+        }
+        const searchInput = $('#search');
+        searchInput.addEventListener('input', () => { state.query = searchInput.value.trim(); applyFilter(); });
+        searchInput.addEventListener('keydown', e => {
+            if (e.key === 'Escape') { searchInput.value = ''; state.query = ''; applyFilter(); searchInput.blur(); }
         });
-
-        // Auto sync folder name when repo URL changes
-        document.getElementById('inputRepoUrl').addEventListener('input', function(e) {
-            const extracted = getRepoNameFromUrl(e.target.value.trim());
-            if (extracted) {
-                document.getElementById('inputFolderName').value = extracted;
+        document.addEventListener('keydown', e => {
+            if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && !$('#scriptDialog').open) {
+                e.preventDefault();
+                searchInput.focus();
             }
         });
 
-        // Real-time synchronization for all Generator inputs
-        ['inputRepoUrl', 'inputFolderName', 'inputDomain', 'inputDbName', 'inputDbUser', 'inputDbPassword', 'inputAppName', 'inputPhpVersion'].forEach(id => {
-            const el = document.getElementById(id);
+        /* ================= Parameters ================= */
+        function validate(p) {
+            const out = {};
+            const add = (k, lvl, html) => { (out[k] = out[k] || []).push({ lvl: lvl, html: html }); };
+            const i = state.inputs;
+
+            if (!/^(https?:\/\/|git@|ssh:\/\/)\S+$/.test(i.repo.trim())) add('repo', 'err', 'Pakai URL HTTPS (<code>https://github.com/...</code>) atau SSH (<code>git@github.com:...</code>).');
+
+            if (!/^[A-Za-z0-9._-]+$/.test(p.folder) || /^\.+$/.test(p.folder)) add('folder', 'err', 'Pakai huruf, angka, titik, minus, atau garis bawah saja.');
+            else add('folder', 'info', 'Lokasi: <code>/var/www/' + esc(p.folder) + '</code>' + (i.folder.trim() ? '' : ' (dari nama repo)'));
+
+            const rawDomain = i.domain.trim();
+            if (rawDomain && cleanDomain(rawDomain) !== rawDomain) add('domain', 'info', 'Dipakai sebagai <code>' + esc(p.domain) + '</code>');
+            if (/^\d{1,3}(\.\d{1,3}){3}$/.test(p.domain)) add('domain', 'warn', 'Let\u2019s Encrypt tidak menerbitkan SSL untuk alamat IP. Pakai domain atau subdomain.');
+            else if (!/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(p.domain)) add('domain', 'err', 'Format domain belum valid. Contoh: <code>app.domainanda.com</code>');
+
+            if (/["\\]/.test(p.app)) add('app', 'err', 'Hindari tanda kutip ganda dan backslash.');
+
+            if (!/^[A-Za-z0-9_]{1,64}$/.test(p.db)) add('db', 'err', 'Pakai huruf, angka, dan garis bawah, maksimal 64 karakter.');
+            if (!/^[A-Za-z0-9_]{1,32}$/.test(p.dbuser)) add('dbuser', 'err', 'Pakai huruf, angka, dan garis bawah, maksimal 32 karakter.');
+            else if (p.dbuser.toLowerCase() === 'root') add('dbuser', 'warn', 'Jangan pakai root. Buat user khusus untuk proyek ini.');
+
+            const bad = Array.from(new Set(p.dbpass.match(/['"\\`$\s]/g) || []));
+            if (bad.length) add('dbpass', 'err', 'Karakter ' + bad.map(c => '<code>' + (c.trim() ? esc(c) : 'spasi') + '</code>').join(' ') + ' bisa merusak perintah SQL atau .env. Ganti dengan karakter lain.');
+            if (p.dbpass === DEFAULTS.dbpass) add('dbpass', 'warn', 'Ini password contoh. Klik <strong>Buat acak</strong> sebelum dipakai di server.');
+            else if (p.dbpass.length < 12) add('dbpass', 'warn', 'Minimal 12 karakter supaya lebih aman.');
+
+            const phpNote = {
+                '8.5': ['info', 'Pastikan semua paket Composer di proyek sudah mendukung PHP 8.5.'],
+                '8.4': ['info', 'Didukung Laravel 11 ke atas.'],
+                '8.3': ['info', 'Versi minimum untuk Laravel versi terbaru.'],
+                '8.2': ['warn', 'Dukungan keamanan PHP 8.2 berakhir 31 Desember 2026. Laravel versi terbaru butuh PHP 8.3 atau lebih baru.'],
+                '8.1': ['warn', 'Sudah tidak mendapat update keamanan. Pakai hanya untuk proyek lama yang belum bisa di-upgrade.'],
+                '7.4': ['warn', 'Sudah tidak mendapat update keamanan. Pakai hanya untuk proyek lama (Laravel 8 ke bawah).']
+            }[p.v];
+            if (phpNote) add('v', phpNote[0], phpNote[1]);
+            if (p.node === '22') add('node', 'info', 'Dukungan Node.js 22 berakhir April 2027.');
+
+            if (p.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)) add('email', 'err', 'Format email belum valid.');
+            return out;
+        }
+
+        function renderValidation() {
+            const res = validate(state.p);
+            let errs = 0;
+            KEYS.forEach(k => {
+                const box = document.getElementById('m-' + k);
+                const field = $('.field[data-key="' + k + '"]');
+                const list = res[k] || [];
+                const hasErr = list.some(m => m.lvl === 'err');
+                if (hasErr) errs++;
+                if (field) field.classList.toggle('has-err', hasErr);
+                const input = document.getElementById('f-' + k);
+                if (input) input.setAttribute('aria-invalid', String(hasErr));
+                if (box) box.innerHTML = list.map(m => '<p class="msg ' + m.lvl + '">' + m.html + '</p>').join('');
+            });
+            const sum = $('#paramsSummary');
+            sum.hidden = errs === 0;
+            sum.textContent = errs + ' isian perlu diperbaiki sebelum perintahnya dipakai.';
+            return { res: res, errs: errs };
+        }
+
+        function syncInputs() {
+            KEYS.forEach(k => { const el = document.getElementById('f-' + k); if (el) el.value = state.inputs[k]; });
+        }
+
+        function onParamsChange() {
+            const old = state.p || {};
+            state.p = computeParams();
+            const changed = KEYS.filter(k => old[k] !== state.p[k]);
+            renderValidation();
+            refreshContent(changed);
+            saveSoon();
+        }
+
+        KEYS.forEach(k => {
+            const el = document.getElementById('f-' + k);
             if (!el) return;
-            const evt = (el.tagName === 'SELECT') ? 'change' : 'input';
-            el.addEventListener(evt, () => {
-                config.repoUrl = document.getElementById('inputRepoUrl').value.trim() || 'https://github.com/Masmas99/Masmas99';
-                config.folderName = document.getElementById('inputFolderName').value.trim() || getRepoNameFromUrl(config.repoUrl);
-                config.domain = document.getElementById('inputDomain').value.trim() || 'masmas.domainanda.com';
-                config.dbName = document.getElementById('inputDbName').value.trim() || 'database';
-                config.dbUser = document.getElementById('inputDbUser').value.trim() || 'mashudiusername';
-                config.dbPassword = document.getElementById('inputDbPassword').value.trim() || 'PasswordKuat123#';
-                config.phpVersion = document.getElementById('inputPhpVersion').value || '8.3';
-                config.appName = document.getElementById('inputAppName').value.trim() || 'Laravel';
-
-                document.getElementById('labelFolder').textContent = config.folderName;
-                document.getElementById('labelDomain').textContent = config.domain;
-                document.getElementById('labelDb').textContent = config.dbName;
-
-                updateAllSnippets();
+            el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
+                if (k === 'repo') {
+                    const folderEl = $('#f-folder');
+                    const prevAuto = repoName(state.inputs.repo);
+                    if (!folderEl.value.trim() || folderEl.value.trim() === prevAuto) {
+                        folderEl.value = repoName(el.value);
+                        state.inputs.folder = folderEl.value;
+                    }
+                }
+                state.inputs[k] = el.value;
+                onParamsChange();
             });
         });
 
-        // Init
-        document.addEventListener('DOMContentLoaded', () => {
-            loadStoredConfig();
-            setDeployMode(config.mode || 'initial');
-            loadChecklist();
+        $('#genPass').addEventListener('click', () => {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789-_.@#%+=';
+            const arr = new Uint32Array(22);
+            crypto.getRandomValues(arr);
+            let pw = '';
+            arr.forEach(n => { pw += chars[n % chars.length]; });
+            state.inputs.dbpass = pw;
+            $('#f-dbpass').value = pw;
+            onParamsChange();
+            toast('Password baru dibuat. Simpan di tempat yang aman.');
         });
+
+        $('#togglePass').addEventListener('click', e => {
+            const button = e.currentTarget;
+            const input = $('#f-dbpass');
+            const visible = input.type === 'password';
+            input.type = visible ? 'text' : 'password';
+            button.textContent = visible ? 'Sembunyikan' : 'Tampilkan';
+            button.setAttribute('aria-pressed', String(visible));
+        });
+
+        $('#resetParams').addEventListener('click', () => {
+            state.inputs = Object.assign({}, DEFAULTS);
+            syncInputs();
+            onParamsChange();
+            toast('Data contoh dikembalikan.');
+        });
+
+        /* ================= Mode ================= */
+        function renderModeNote() {
+            const note = $('#modeNote');
+            if (state.mode === 'add') {
+                note.innerHTML = 'Langkah persiapan server dilewati karena Nginx, MySQL, dan PHP sudah terpasang. Supaya tidak bentrok dengan proyek yang sudah berjalan, pastikan tiga hal ini berbeda:' +
+                    '<ul><li>Nama folder di <code>/var/www</code></li><li>Nama database dan user MySQL</li><li>Domain atau subdomain, dengan DNS yang sudah mengarah ke IP VPS ini</li></ul>';
+            } else {
+                note.innerHTML = 'Login ke VPS dengan <code>ssh root@IP_VPS_ANDA</code>, lalu jalankan langkah 1 sampai 7 secara berurutan. Semua perintah ditulis untuk user root. Kalau Anda login sebagai user biasa, jalankan <code>sudo -i</code> dulu.';
+            }
+        }
+
+        function setMode(mode, opts) {
+            state.mode = mode;
+            $$('.mode-opt').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+            state.p = computeParams();
+            // Open the first unfinished step of this mode.
+            const first = mainSteps().find(s => !state.done.has(s.id));
+            state.open = new Set(first ? [first.id] : []);
+            renderModeNote();
+            renderSteps();
+            renderNav();
+            if (!opts || !opts.silent) saveSoon();
+        }
+        $$('.mode-opt').forEach(b => b.addEventListener('click', () => { if (state.mode !== b.dataset.mode) setMode(b.dataset.mode); }));
+
+        /* ================= Persistence ================= */
+        let saveTimer;
+        function saveSoon() {
+            clearTimeout(saveTimer);
+            saveTimer = setTimeout(() => {
+                try {
+                    localStorage.setItem(STORE, JSON.stringify({ mode: state.mode, inputs: state.inputs }));
+                    const s = $('#saveState');
+                    s.textContent = 'Tersimpan';
+                    s.classList.remove('pulse'); void s.offsetWidth; s.classList.add('pulse');
+                    setTimeout(() => { s.textContent = 'Tersimpan otomatis di browser ini'; }, 1500);
+                } catch (e) { /* storage unavailable */ }
+            }, 400);
+        }
+        function saveDone() {
+            try { localStorage.setItem(STORE_DONE, JSON.stringify(Array.from(state.done))); } catch (e) {}
+        }
+        function load() {
+            try {
+                const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
+                if (saved) {
+                    state.mode = saved.mode === 'add' ? 'add' : 'initial';
+                    KEYS.forEach(k => { if (typeof (saved.inputs || {})[k] === 'string') state.inputs[k] = saved.inputs[k]; });
+                } else {
+                    // Migrate settings from the previous version of this page.
+                    const old = JSON.parse(localStorage.getItem('vps_deploy_config_v6') || 'null');
+                    if (old) {
+                        state.mode = old.mode === 'add' ? 'add' : 'initial';
+                        const map = { repoUrl: 'repo', folderName: 'folder', domain: 'domain', appName: 'app', dbName: 'db', dbUser: 'dbuser', dbPassword: 'dbpass' };
+                        Object.keys(map).forEach(o => { if (typeof old[o] === 'string') state.inputs[map[o]] = old[o]; });
+                    }
+                }
+                const done = JSON.parse(localStorage.getItem(STORE_DONE) || '[]');
+                if (Array.isArray(done)) done.forEach(id => state.done.add(id));
+            } catch (e) {}
+            if (!['8.5', '8.4', '8.3', '8.2', '8.1', '7.4'].includes(state.inputs.v)) state.inputs.v = DEFAULTS.v;
+            if (!['24', '22'].includes(state.inputs.node)) state.inputs.node = DEFAULTS.node;
+        }
+
+        /* ================= Deploy script ================= */
+        function buildScript(p) {
+            const q = v => "'" + String(v).replace(/'/g, "'\\''") + "'";
+            const sqlEsc = v => String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            const add = isAdd(p);
+            const pkgs = fill(phpPkgs(p), p);
+            const sql = fill(sqlTpl(false), Object.assign({}, p, { dbuser: sqlEsc(p.dbuser), dbpass: sqlEsc(p.dbpass), db: String(p.db).replace(/`/g, '') }));
+            const file = 'deploy-' + p.folder + '.sh';
+            const L = [
+                '#!/usr/bin/env bash',
+                '# Skrip deploy Laravel untuk ' + p.domain + ' (' + (add ? 'tambah proyek ke VPS yang sudah jalan' : 'VPS baru, proyek pertama') + ')',
+                '# Dibuat dari panduan "Deploy Laravel ke VPS Ubuntu". Baca isinya sebelum menjalankan.',
+                '#',
+                '# Jalankan sebagai root:',
+                '#   sudo bash ' + file,
+                '# Lewati langkah HTTPS jika DNS belum mengarah ke VPS:',
+                '#   sudo SKIP_SSL=1 bash ' + file,
+                '',
+                'set -euo pipefail',
+                'export DEBIAN_FRONTEND=noninteractive',
+                'export COMPOSER_ALLOW_SUPERUSER=1',
+                '',
+                'REPO_URL=' + q(p.repo),
+                'SITE_NAME=' + q(p.folder),
+                'APP_DIR="/var/www/$SITE_NAME"',
+                'DOMAIN=' + q(p.domain),
+                'PHP_V=' + q(p.v),
+                'PHP_BIN="php$PHP_V"',
+                'NODE_V=' + q(p.node),
+                '',
+                'step() { printf "\\n\\033[1;31m==>\\033[0m %s\\n" "$*"; }',
+                'fail() { printf "\\033[1;31mGagal:\\033[0m %s\\n" "$*" >&2; exit 1; }',
+                '',
+                'if [ "$(id -u)" -ne 0 ]; then fail "Jalankan dengan sudo atau sebagai root."; fi',
+                'if [ -e "$APP_DIR" ]; then fail "Folder $APP_DIR sudah ada. Pilih nama folder lain."; fi',
+                ''
+            ];
+
+            if (!add) {
+                L.push(
+                    'step "Memperbarui sistem dan memasang paket dasar"',
+                    'apt-get update',
+                    'apt-get upgrade -y',
+                    'apt-get install -y git curl unzip zip nginx mysql-server software-properties-common',
+                    '',
+                    'step "Memasang PHP $PHP_V"',
+                    'add-apt-repository -y ppa:ondrej/php',
+                    'apt-get update',
+                    'apt-get install -y ' + pkgs,
+                    'update-alternatives --set php "/usr/bin/php$PHP_V"',
+                    '',
+                    'step "Memasang Composer"',
+                    'if ! command -v composer >/dev/null 2>&1; then',
+                    '  curl -sS https://getcomposer.org/installer | "$PHP_BIN" -- --install-dir=/usr/local/bin --filename=composer',
+                    'fi',
+                    '',
+                    'step "Memasang Node.js $NODE_V"',
+                    'if ! command -v node >/dev/null 2>&1; then',
+                    '  curl -fsSL "https://deb.nodesource.com/setup_$NODE_V.x" | bash -',
+                    '  apt-get install -y nodejs',
+                    'fi',
+                    '',
+                    'step "Menyalakan firewall"',
+                    'ufw allow OpenSSH',
+                    "ufw allow 'Nginx Full'",
+                    'ufw --force enable',
+                    ''
+                );
+            } else {
+                L.push(
+                    'step "Memeriksa server"',
+                    'for c in git nginx mysql composer node; do',
+                    '  command -v "$c" >/dev/null 2>&1 || fail "$c belum terpasang. Pakai mode VPS baru."',
+                    'done',
+                    'if [ -e "/etc/nginx/sites-available/$SITE_NAME" ]; then fail "Konfigurasi Nginx $SITE_NAME sudah ada."; fi',
+                    'if ! command -v "$PHP_BIN" >/dev/null 2>&1; then',
+                    '  step "Memasang PHP $PHP_V"',
+                    '  add-apt-repository -y ppa:ondrej/php',
+                    '  apt-get update',
+                    '  apt-get install -y ' + pkgs.replace(/\n/g, '\n  '),
+                    'fi',
+                    ''
+                );
+            }
+
+            L.push(
+                'step "Clone repository"',
+                'git clone "$REPO_URL" "$APP_DIR"',
+                'cd "$APP_DIR"',
+                '',
+                'step "Memasang dependensi PHP dan build frontend"',
+                '"$PHP_BIN" /usr/local/bin/composer install --no-dev --optimize-autoloader --no-interaction',
+                'if [ -f package.json ]; then',
+                '  npm install',
+                '  npm run build',
+                'fi',
+                '',
+                'step "Membuat database MySQL"',
+                "mysql <<'SQL'",
+                sql,
+                'SQL',
+                '',
+                'step "Mengatur .env"',
+                '[ -f .env ] || cp .env.example .env',
+                '# Mengganti atau menambah KEY=VALUE di .env (termasuk baris yang diawali #)',
+                'set_env() {',
+                '  KEY="$1" VAL="$2" "$PHP_BIN" -r \'',
+                '    $f = ".env"; $c = file_get_contents($f);',
+                '    $k = getenv("KEY"); $line = $k . "=" . getenv("VAL");',
+                '    $re = "/^#?\\s*" . preg_quote($k, "/") . "=.*$/m";',
+                '    if (preg_match($re, $c)) {',
+                '      $c = preg_replace_callback($re, function () use ($line) { return $line; }, $c, 1);',
+                '    } else {',
+                '      $c = rtrim($c) . PHP_EOL . $line . PHP_EOL;',
+                '    }',
+                '    file_put_contents($f, $c);',
+                '  \'',
+                '}',
+                'set_env APP_NAME ' + q('"' + p.app + '"'),
+                'set_env APP_ENV production',
+                'set_env APP_DEBUG false',
+                'set_env APP_URL "http://$DOMAIN"',
+                'set_env DB_CONNECTION mysql',
+                'set_env DB_HOST 127.0.0.1',
+                'set_env DB_PORT 3306',
+                'set_env DB_DATABASE ' + q(p.db),
+                'set_env DB_USERNAME ' + q(p.dbuser),
+                'set_env DB_PASSWORD ' + q('"' + p.dbpass + '"'),
+                '"$PHP_BIN" artisan key:generate --force',
+                '"$PHP_BIN" artisan config:clear',
+                '"$PHP_BIN" artisan migrate --force',
+                '"$PHP_BIN" artisan storage:link || true',
+                '',
+                'step "Cache produksi dan izin folder"',
+                '"$PHP_BIN" artisan config:cache',
+                '"$PHP_BIN" artisan route:cache',
+                '"$PHP_BIN" artisan view:cache',
+                'chown -R www-data:www-data storage bootstrap/cache',
+                'chmod -R 775 storage bootstrap/cache',
+                'chown root:www-data .env',
+                'chmod 640 .env',
+                '',
+                'step "Mengatur Nginx"',
+                'cat > "/etc/nginx/sites-available/$SITE_NAME" <<\'NGINX\'',
+                fill(nginxTpl(p), p),
+                'NGINX',
+                'ln -sf "/etc/nginx/sites-available/$SITE_NAME" /etc/nginx/sites-enabled/'
+            );
+            if (!add) L.push('rm -f /etc/nginx/sites-enabled/default');
+            L.push(
+                'nginx -t',
+                'systemctl reload "php$PHP_V-fpm"',
+                'systemctl reload nginx',
+                '',
+                'if [ "${SKIP_SSL:-0}" = "1" ]; then',
+                '  step "HTTPS dilewati (SKIP_SSL=1)"',
+                '  echo "Selesai. Buka http://$DOMAIN"',
+                '  exit 0',
+                'fi',
+                '',
+                'step "Memasang HTTPS"',
+                add ? 'command -v certbot >/dev/null 2>&1 || apt-get install -y certbot python3-certbot-nginx'
+                    : 'apt-get install -y certbot python3-certbot-nginx',
+                'certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos --redirect ' + (p.email ? '-m ' + q(p.email) : '--register-unsafely-without-email'),
+                'set_env APP_URL "https://$DOMAIN"',
+                '"$PHP_BIN" artisan config:cache',
+                'chown -R www-data:www-data storage bootstrap/cache',
+                '',
+                'step "Selesai"',
+                'echo "Aplikasi online di https://$DOMAIN"',
+                ''
+            );
+            return { file: file, text: L.join('\n') };
+        }
+
+        const dialog = $('#scriptDialog');
+        let currentScript = null;
+        $('#openScript').addEventListener('click', () => {
+            const p = state.p;
+            const v = renderValidation();
+            currentScript = buildScript(p);
+            $('#scriptName').textContent = currentScript.file;
+            $('#scriptCode').textContent = currentScript.text;
+            $('#scriptIntro').innerHTML = 'Skrip ini menjalankan semua langkah sekaligus untuk mode <strong>' +
+                (isAdd(p) ? 'tambah proyek' : 'VPS baru') + '</strong> dengan data proyek di atas. Langkah manual tetap disarankan untuk pertama kali, supaya Anda paham setiap perintahnya.';
+            $('#scriptWarn').innerHTML = v.errs
+                ? '<div class="callout warn">Ada ' + v.errs + ' isian data proyek yang belum valid. Perbaiki dulu supaya skrip tidak gagal di tengah jalan.</div>'
+                : (p.dbpass === DEFAULTS.dbpass ? '<div class="callout warn">Password database masih memakai contoh. Ganti dulu sebelum menjalankan skrip.</div>' : '');
+            $('#scriptRun').textContent =
+                '# Di komputer Anda: kirim skrip ke VPS\nscp ' + currentScript.file + ' root@IP_VPS_ANDA:~\n\n# Di VPS\nsudo bash ~/' + currentScript.file +
+                '\n\n# Kalau DNS belum siap, lewati HTTPS dulu\nsudo SKIP_SSL=1 bash ~/' + currentScript.file;
+            if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
+        });
+        $('#closeScript').addEventListener('click', () => dialog.close());
+        dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
+        $('#copyScript').addEventListener('click', e => { if (currentScript) copyText(currentScript.text, e.currentTarget); });
+        dialog.addEventListener('click', e => {
+            const c = e.target.closest('[data-copy]');
+            if (c) copyText($('code', c.closest('.code')).textContent, c);
+        });
+        $('#downloadScript').addEventListener('click', () => {
+            if (!currentScript) return;
+            const blob = new Blob([currentScript.text], { type: 'text/x-shellscript' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = currentScript.file;
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 0);
+            toast('Skrip diunduh: ' + currentScript.file);
+        });
+
+        /* ================= Init ================= */
+        load();
+        syncInputs();
+        state.p = computeParams();
+        renderValidation();
+        setMode(state.mode, { silent: true });
+        window.addEventListener('resize', updateProgress);
+
+        const hash = location.hash.replace('#step-', '');
+        if (hash && visibleSteps().some(s => s.id === hash)) {
+            setOpen(hash, true);
+            setTimeout(() => scrollToStep(hash), 100);
+        }
+    })();
     </script>
 </body>
 </html>
